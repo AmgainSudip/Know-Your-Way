@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Road Trip Radio · Know Your Way{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <p class="eyebrow">A SOUNDTRACK FOR THE ROAD</p>
+  <h1>Road Trip Radio</h1>
+  <p>Search community-listed internet radio and play stations in your browser. Stream availability depends on each station.</p>
+</header>
+
+<section class="panel radio-player" aria-labelledby="radio-player-title">
+  <div>
+    <p class="eyebrow">NOW PLAYING</p>
+    <h2 id="radio-player-title">Choose a station</h2>
+    <p id="radio-player-status" class="muted" role="status" aria-live="polite">Playback is ready when you are.</p>
+  </div>
+  <p class="muted">The player stays available while you use other pages. Use its × button to stop playback and hide it.</p>
+</section>
+
+<form id="radio-search-form" class="panel radio-search">
+  <label>Station or music style
+    <input id="radio-query" type="search" maxlength="100" placeholder="Try jazz, country, or a station name">
+  </label>
+  <label>Optional genre or tag
+    <input id="radio-tag" type="search" maxlength="50" placeholder="e.g. jazz">
+  </label>
+  <button class="button button-primary" type="submit">Search stations</button>
+</form>
+
+<div id="radio-status" class="inline-message" role="status" aria-live="polite">Loading popular stations…</div>
+<section id="radio-results" class="radio-results" aria-label="Radio stations"></section>
+<p class="helper-text">Radio Browser is a free community directory, not a streaming host. Its directory checks streams periodically, but stations can still be offline or incompatible with your browser.</p>
+{% endblock %}
+{% block page_scripts %}<script src="/static/js/radio.js?v=2" defer></script>{% endblock %}

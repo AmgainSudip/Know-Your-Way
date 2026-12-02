@@ -1,4 +1,5 @@
 # CIS 3400 – Advanced Programming
+
 ## Project 2: Python Application Development
 
 **Student Name:** Sudip Amgain
@@ -21,234 +22,288 @@
 
 ### Problem Statement
 
-Natural disasters such as floods, hurricanes, and severe storms can create dangerous situations for people, especially when they do not have access to timely, location-specific information. People may not know whether their area is affected by an active weather warning or where they can go to reach a safer location. This web app aims to address this problem by combining weather information, official emergency alerts, and interactive maps into one application. It will help users understand potential risks in their area and explore possible evacuation routes when necessary.
+Travelers need a clear way to understand weather conditions, official alerts, routes, travel stops, and trip costs before and during a road trip. Weather forecasts and road information often appear in separate services, while travelers must manually combine that information with trip details and stop planning.
+
+Know Your Way addresses this problem by combining location search, route planning, weather forecasts, National Weather Service alerts, nearby travel services, trip storage, travel cost estimates, and itinerary exports in one web application.
 
 ### Intended Users
 
-The application is intended for individuals living in or traveling through areas that may be affected by natural disasters. It may be particularly useful for people who want to monitor weather-related risks, identify affected areas, and find possible routes to safer destinations.
+The application is intended for individual travelers who want to plan road trips, find intermediate stops, compare route conditions, and save useful trip details. It can also help people traveling through areas affected by severe weather by presenting official alerts and forecast information alongside their planned route.
 
 ### Unique Features
 
-- Combines weather information and official emergency alerts with an interactive map.
-- Provides location-based disaster advisories to help users understand potential risks in their area.
-- Allows users to select a destination, such as an emergency shelter or another safer location.
-- Uses Python graph algorithms to calculate and display possible evacuation routes.
-- Unlike a basic weather application, Know Your Way aims to connect disaster information with location-based route planning in a single interface.
+- Combines route planning, weather forecasts, official alerts, nearby services, and saved trips in one interface.
+- Calculates route alternatives and provides turn-by-turn directions.
+- Displays weather forecasts at route points and compares forecast conditions along the journey.
+- Saves trips, ordered stops, notes, return dates, and traveler-entered fuel and toll assumptions.
+- Searches nearby fuel stations, restaurants, hotels, restrooms, and attractions.
+- Provides optional North Carolina road-event checks and exports trips as calendar or PDF itineraries.
+- Includes Road Trip Radio, a station search interface powered by Radio Browser.
 
 ## 2. Application Features
 
-The initial version of this app will include the following features:
+**Feature 1: Trip Planning** – Search for an origin and destination, add ordered intermediate stops, set departure and return dates, and save an optional trip note.
 
-**Feature 1: Interactive Map** – Display a map using an external map service. Users will be able to search for or select a geographical location.
+**Feature 2: Interactive Routing** – Calculate a route, view route alternatives, display the route on a Leaflet map, and present step-by-step directions.
 
-**Feature 2: Disaster Alerts and Advisories** – Retrieve weather information and official emergency alerts through external APIs. Display relevant warnings for hazards such as flooding, severe storms, and hurricanes.
+**Feature 3: Weather and Official Alerts** – Retrieve Open-Meteo forecasts and location-specific National Weather Service alerts. Weather can be viewed globally or sampled along a planned route.
 
-**Feature 3: Location-Based Risk Information** – Allow users to check the current alerts and weather conditions associated with a selected location.
+**Feature 4: Nearby Travel Services** – Search nearby fuel stations, restaurants, hotels, restrooms, and attractions using OpenStreetMap/Nominatim and Overpass data.
 
-**Feature 4: Evacuation Route Planning** – Allow users to select a destination and calculate a possible route using Python graph algorithms. Where available, road restrictions and closures will be considered.
+**Feature 5: Trip Management** – Create, view, update, duplicate, and delete saved trips. The application stores ordered stops and trip cost preferences in SQLite.
 
-Users will interact with the application through a Streamlit dashboard. They will select a location, view relevant disaster information, and optionally choose a destination to explore possible evacuation routes.
+**Feature 6: Cost and Itinerary Tools** – Estimate fuel and toll costs from traveler-entered assumptions and export trips as ICS calendar files or PDF itineraries.
 
-The initial implementation will prioritize a limited geographical area and a small set of disaster types to keep the project manageable.
+**Feature 7: Road Trip Radio** – Search the Radio Browser station directory and open a selected station stream.
 
 ## 3. Technologies Used
 
-The following technologies and libraries are planned for development:
-
 | Technology | Purpose |
 |---|---|
-| Python | Main programming language and application logic |
-| Streamlit | Building the interactive web dashboard |
-| Pandas | Processing and organizing weather and alert data |
-| Requests | Retrieving information from external APIs |
-| NetworkX | Representing road networks as graphs and calculating possible routes |
-| Folium / Streamlit-Folium | Displaying interactive maps and routes |
-| Open-Meteo API | Retrieving current weather conditions and forecasts |
-| National Weather Service (NWS) API | Retrieving official emergency alerts and warnings |
-| OpenStreetMap APIs | Providing location search and road network information |
-
-The final technology list may change depending on API availability and implementation requirements.
+| Python | Main application and API implementation |
+| FastAPI | HTTP routes, JSON APIs, and application lifecycle |
+| Jinja2 | Server-rendered HTML templates |
+| HTML, CSS, and JavaScript | Responsive user interface and client-side interactions |
+| Leaflet | Interactive maps and route visualization |
+| SQLite | Local persistence for trips, stops, notes, dates, and cost assumptions |
+| Nominatim | Address and place geocoding |
+| OSRM | Route and alternative-route calculation |
+| Overpass API | Nearby travel-service search |
+| OpenStreetMap | Map data and nearby-service information |
+| Open-Meteo | Weather forecasts and route-weather sampling |
+| National Weather Service API | Official location-based weather alerts |
+| Radio Browser | Public radio station directory |
+| DriveNC API | Optional North Carolina road-event checks |
+| ReportLab | PDF itinerary generation |
 
 ## 4. Data, Model, and API Plan
 
-This app will primarily rely on external APIs rather than training a machine learning model.
+The application does not train a machine learning model. It primarily combines external API results with local SQLite trip data.
 
-### Planned Data Sources
+### Weather Data
 
-**Weather API: Open-Meteo API**
+**Open-Meteo API**
 
-The application will use the Open-Meteo Forecast API to retrieve current weather conditions and forecasts for selected locations. This information will help users monitor conditions associated with potential hazards, including temperature, precipitation, and wind speed.
+The application retrieves hourly and daily weather forecasts for selected locations and route points.
 
-**API Provider and Documentation:** [Open-Meteo Weather Forecast API](https://open-meteo.com/en/docs)
+**Provider documentation:** [Open-Meteo Weather Forecast API](https://open-meteo.com/en/docs)
 
-**Official Emergency Alerts API: National Weather Service (NWS) API**
+### Official Emergency Alerts
 
-The application will use the National Weather Service API to retrieve official weather alerts, including watches, warnings, and advisories. These alerts will help identify areas affected by hazards such as severe storms, flooding, and hurricanes.
+**National Weather Service (NWS) API**
 
-**API Provider and Documentation:** [National Weather Service API](https://www.weather.gov/documentation/services-web-api)
+The application requests official alerts for selected coordinates and route locations. Alert information includes title, severity, effective and expiration times, area, description, and official instructions.
 
-**Map and Location Data: OpenStreetMap APIs**
+**Provider documentation:** [National Weather Service API](https://www.weather.gov/documentation/services-web-api)
 
-The application will use OpenStreetMap data for geographical locations and road network information.
+### Map and Location Data
 
-The following services are planned:
+**Nominatim**
 
-- **Nominatim API:** Used to search for locations and convert location names or addresses into geographical coordinates.
+Nominatim converts place names, addresses, and ZIP codes into geographic coordinates.
 
-  **API Provider and Documentation:** [OpenStreetMap Nominatim](https://nominatim.org/release-docs/latest/api/Overview/)
+**Provider documentation:** [OpenStreetMap Nominatim](https://nominatim.org/release-docs/latest/api/Overview/)
 
-- **Overpass API:** Used to retrieve road network information from OpenStreetMap for route planning.
+**OSRM and Overpass**
 
-  **API Provider and Documentation:** [OpenStreetMap Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API)
+OSRM calculates routes and alternatives. Overpass retrieves nearby services and points of interest from OpenStreetMap data.
+
+**Provider documentation:**
+
+- [OSRM](https://project-osrm.org/)
+- [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API)
+
+### Road Events
+
+Optional DriveNC event data can be enabled with `DRIVENC_API_KEY`. It is intended for North Carolina route-area event checks and does not replace current transportation department road-condition information.
 
 ### Data Processing and Route Planning
 
-Python will process the information retrieved from these APIs and organize it according to the selected location. NetworkX will be used to represent available roads as a graph, where intersections are nodes and roads are edges.
+FastAPI endpoints validate requested locations and trip values, call the appropriate external services, and return JSON or rendered HTML. Routing modules calculate route geometry, summarize distance and duration, and expose turn-by-turn directions. SQLite stores trips and ordered stops locally. The application does not independently predict disasters or guarantee route safety.
 
-A shortest-path algorithm, such as Dijkstra's algorithm, will be used to calculate possible routes between a user's starting location and selected destination. If reliable road closure information is available, affected roads may be excluded from route calculations.
+## 5. Application Architecture
 
-The application will prioritize official emergency alerts over general weather-based indications. It will not independently predict disasters or guarantee that a calculated route is safe.
+The application uses a browser-based frontend, a FastAPI backend, local SQLite storage, trip service modules, and external API providers.
 
-## 5. Preliminary Application Architecture
+### Data Flow
 
-The proposed architecture describes how information will move through the application.
-
-### Planned Data Flow
-
-1. User selects a location and destination through the Streamlit dashboard.
-2. The application retrieves weather, emergency alert, and map information through external APIs.
-3. Python processes the retrieved information and identifies relevant alerts for the selected location.
-4. NetworkX processes the road network and calculates a possible evacuation route when requested.
-5. The application displays the map, alerts, weather information, and suggested route to the user.
+1. The browser requests pages or submits trip and location data.
+2. Jinja2 templates render the HTML interface, while JavaScript calls same-origin JSON endpoints.
+3. FastAPI validates requests and coordinates routing, weather, alerts, nearby services, radio, and exports.
+4. Trip modules read and write trip details, stops, cost assumptions, and itinerary data in SQLite.
+5. External providers return map, route, forecast, alert, road-event, and radio information for display in the interface.
 
 ### Architecture Diagram
 
-![Know Your Way Application Architecture](docs/Architecture.png)
+[![Know Your Way - FastAPI Architecture](docs/Architecture.png)](docs/Architecture.png)
+
+The editable Mermaid source is available in [docs/architecture.mmd](docs/architecture.mmd), and the SVG version is available in [docs/architecture.svg](docs/architecture.svg).
 
 ## 6. Current Project Structure
 
-The current project is organized as follows:
-
 ```text
-Know Your Way/
-│
-├── app.py                  # Main Streamlit application
-│
+Know-Your-Way/
+├── app.py
+├── requirements.txt
+├── backend/
+│   ├── main.py
+│   ├── templating.py
+│   ├── routers/
+│   │   ├── pages.py
+│   │   ├── trips.py
+│   │   ├── routes.py
+│   │   ├── locations.py
+│   │   ├── weather.py
+│   │   ├── alerts.py
+│   │   ├── exports.py
+│   │   └── radio.py
+│   └── schemas/
+│       └── trips.py
+├── frontend/
+│   ├── templates/
+│   └── static/
+│       ├── css/
+│       └── js/
 ├── modules/
-│   ├── weather.py          # Weather API integration
-│   ├── alerts.py           # Emergency alert retrieval
-│   ├── maps.py             # Map visualization and location handling
-│   ├── shelters.py         # Nearby shelter search and filtering
-│   ├── road_closures.py    # DriveNC closure and traffic event checks
-│   └── routing.py          # OSRM and OpenStreetMap route calculations
-│
-├── tests/
-│   ├── conftest.py         # Test setup and project path configuration
-│   ├── test_maps.py        # Map helper tests
-│   ├── test_road_closures.py
-│   ├── test_routing.py
-│   └── test_shelters.py
-│
+│   ├── routing.py
+│   ├── trip_storage.py
+│   ├── trip_analysis.py
+│   ├── weather.py
+│   ├── alerts.py
+│   ├── travel_stops.py
+│   ├── geocoding.py
+│   └── radio_browser.py
 ├── docs/
-│   ├── Architecture.png    # Application architecture diagram
-│   ├── prototypeimage1.png # Deliverable 2: location, alerts, and weather prototype
-│   └── prototypeimage2.png # Deliverable 2: route planning and map prototype
-│
-├── .streamlit/
-│   └── config.toml         # Streamlit configuration
-│
-├── requirements.txt        # Project dependencies
-├── .gitignore              # Files excluded from Git
-└── README.md               # Project documentation
+│   ├── Architecture.png
+│   ├── architecture.mmd
+│   ├── architecture.svg
+│   ├── prototypeimage1.png
+│   └── prototypeimage2.png
+├── tests/
+└── data/
+    └── trips.sqlite3
 ```
 
-## 7. Anticipated Challenges
+## 7. Screenshots
+
+### Prototype 1
+
+[![Know Your Way prototype 1](docs/prototypeimage1.png)](docs/prototypeimage1.png)
+
+### Prototype 2
+
+[![Know Your Way prototype 2](docs/prototypeimage2.png)](docs/prototypeimage2.png)
+
+## 8. Anticipated Challenges
 
 **Challenge 1: External API Integration**
 
-Different APIs may provide information in different formats. Handling API responses, missing data, rate limits, and connection errors will require additional processing and error handling.
+APIs can use different response formats and may experience rate limits, outages, or incomplete information. The application requires defensive parsing and clear unavailable-data states.
 
-**Challenge 2: Road Network and Route Calculation**
+**Challenge 2: Route Accuracy**
 
-Obtaining usable road network data and representing it as a graph may be challenging. The application will also need to account for road closures when reliable information is available.
+Calculated routes and distance estimates depend on routing-provider data and do not guarantee that a route is safe or currently open.
 
 **Challenge 3: Location-Based Alerts**
 
-Matching emergency alerts to a user's selected location may require geographical processing because alerts can cover entire counties, regions, or specific geographical boundaries.
+Emergency alerts may cover counties, polygons, or regions rather than a precise address. Alert matching must avoid overstating the relevance of a warning.
 
-**Challenge 4: Accuracy and Reliability**
+**Challenge 4: External-Service Reliability**
 
-Weather information and emergency alerts may change frequently. The application must clearly distinguish official warnings from general weather information and avoid presenting calculated routes as guaranteed safe evacuation paths.
+Weather, map tiles, geocoding, routing, NWS alerts, and radio streams can change or become unavailable. The application should present limitations and official-source reminders.
 
-## 8. AI-Assisted Development Disclosure
+## 9. AI-Assisted Development Disclosure
 
-**AI Tools Used:** ChatGPT
+**AI Tools Used:** GitHub Copilot and ChatGPT
 
-### How AI Will Be Used
+### How AI Was Used
 
-AI assistance may be used during project planning, understanding external APIs, developing Python functions, debugging errors, and improving project documentation.
+AI assistance was used for project planning, understanding external APIs, generating and reviewing Python code, debugging implementation issues, designing test cases, and improving documentation.
 
 ### Student Contributions
 
-I will be responsible for designing the application, selecting and integrating the APIs, implementing the Python processing and routing algorithms, developing the Streamlit interface, and testing the application. I will review and modify AI-assisted code to ensure that I understand how the application works.
+I am responsible for designing the application, selecting and integrating APIs, implementing the FastAPI and Jinja2 interface, adding routing and trip logic, creating SQLite persistence, developing tests, and reviewing generated code.
 
-**Student statement:** I will review, test, and be able to explain the code and technologies used in my application, including code developed with AI assistance.
+**Student statement:** I reviewed, tested, and can explain the code and technologies used in this application, including code developed with AI assistance.
 
-## 9. Project Links
+## 10. Project Links
 
-**Deployed Application:** [Know Your Way](https://knowyourway.streamlit.app/)
+**Repository:** [AmgainSudip/Know-Your-Way](https://github.com/AmgainSudip/Know-Your-Way)
 
-## 10. Deliverable 2 Status — Monday, November 23
+**Run locally:** The application is designed to run as a local FastAPI web application.
 
-**Deliverable 2: 25 points — Submit and demonstrate**
+## 11. Deliverable Status
 
 ### Completed and Working
 
-- Working Streamlit prototype with a location search form.
-- Initial integration with Open-Meteo for current weather conditions.
-- National Weather Service integration for location-based official alerts and risk information.
-- OpenStreetMap/Nominatim location search and interactive Folium map display.
-- Nearby emergency shelter search, filtering, availability information, and mapped shelter results.
-- Possible route calculation using OSRM and, for nearby routes, OpenStreetMap road data with NetworkX.
-- DriveNC integration for Rowan County traffic events and route-area closure checks when `DRIVENC_API_KEY` is configured.
-- Google Maps navigation links for the selected start or the user's current location.
-- Initial automated tests for map, road closure, routing, and shelter behavior.
+- Working FastAPI, Jinja2, HTML/CSS, and JavaScript web application.
+- Location search and geocoding.
+- Route calculation, alternative routes, maps, and turn-by-turn directions.
+- Ordered intermediate stops and saved trip management.
+- Open-Meteo forecast and route-weather integration.
+- National Weather Service alert retrieval and trip-impact views.
+- Nearby restaurant, hotel, restroom, attraction, and fuel searches.
+- SQLite persistence for trips, stops, notes, return dates, and cost assumptions.
+- Fuel and toll cost estimates.
+- Optional North Carolina road-event checks with `DRIVENC_API_KEY`.
+- ICS calendar and PDF itinerary exports.
+- Radio Browser station search and stream-selection support.
+- Automated tests for routing, weather, alerts, locations, trip storage, radio, and FastAPI flows.
 
 ### Core Interaction Demonstrated
 
-1. Enter an origin and optional destination.
-2. View the location's risk level, weather, and official NWS alerts.
-3. Search for mapped emergency shelters near the starting location.
-4. Select an entered destination or eligible shelter as a route target.
-5. View the possible route, distance, directions, closure status, and navigation options.
-6. View shelters and routes on the interactive location overview map.
-
-### Work Remaining
-
-- Finish additional end-to-end testing and improve handling for unavailable or incomplete external API responses.
-- Add final screenshots and updated presentation materials.
-- Complete final deployment verification and document setup instructions.
-- Continue usability and visual testing, including mobile and smaller-screen layouts.
-- Review route and closure limitations and make the final accuracy and reliability disclosures clear.
-
-### Planned Enhancements
-
-- Let users choose a future travel date and destination to check conditions for a planned trip.
-- Offer daily email notifications when relevant alerts are active for a user's saved destination or planned trip.
-- Persist travel plans, destinations, and notification preferences in a database, with safe handling of concurrent users and updates.
-
-**Repository Status:** The project source, README, architecture diagram, modules, tests, and Streamlit configuration are maintained in the GitHub repository above.
+1. Enter an origin and destination and open the trip planner.
+2. Set trip dates, add stops and notes, and save the trip.
+3. View the route, alternatives, distance, duration, and directions.
+4. Review forecast conditions and official weather alerts.
+5. Search for nearby travel services and open selected stops in Google Maps.
+6. Enter fuel and toll assumptions and review trip costs.
+7. Export the itinerary or listen to a radio station.
 
 ### Development Timeline
 
-**Deliverable 1 – November 16:** Complete project proposal, planned features, technologies, architecture diagram, and preliminary project structure.
+**Deliverable 1 – November 16:** Project proposal, planned features, technologies, and preliminary architecture.
 
-**Deliverable 2 – November 23:** Submit and demonstrate the working prototype, repository, core interaction, and implementation status summary.
+**Deliverable 2 – November 23:** Working API-integrated prototype, repository, core interactions, and implementation status.
 
-**Final Deliverable – December 8:** Complete application development, testing, documentation, screenshots, and final project presentation.
+**Final Deliverable – December 8:** Complete application, SQLite persistence, automated tests, documentation, screenshots, and final presentation.
 
-### Deliverable 2 Prototype Images
+## Running the Application
 
-![Know Your Way prototype showing location search, risk, weather, and alerts](docs/prototypeimage1.png)
+Use Python 3.11 or newer.
 
-![Know Your Way prototype showing route planning and the location overview map](docs/prototypeimage2.png)
+```powershell
+python -m pip install -r requirements.txt
+python -m uvicorn app:app --reload
+```
+
+Open <http://127.0.0.1:8000>.
+
+The SQLite database is initialized automatically at `data/trips.sqlite3`. To use another persistent database file, set `KNOW_YOUR_WAY_DB_PATH`:
+
+```powershell
+$env:KNOW_YOUR_WAY_DB_PATH = "D:\app-data\know-your-way.sqlite3"
+python -m uvicorn app:app --reload
+```
+
+Optional:
+
+```powershell
+$env:DRIVENC_API_KEY = "your-key"
+```
+
+## Tests
+
+Run the automated test suite from the repository root:
+
+```powershell
+python -m pytest -q
+```
+
+Tests use isolated SQLite files and mock external services where appropriate.
+
+## Deployment and Privacy
+
+This application currently has no authentication or per-user authorization. It should be kept on a private machine or network and should not expose saved travel data or its API to an untrusted public network.
+
+Use persistent storage for the SQLite file when deploying on a host with an ephemeral filesystem. External map tiles, weather, geocoding, routing, alert, radio, and road-event services may have their own availability and usage policies.

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Home · Know Your Way{% endblock %}
+{% block content %}
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <p class="eyebrow">WEATHER-AWARE TRAVEL PLANNING</p>
+    <h1 id="hero-title">Your journey,<br>planned smarter.</h1>
+    <p>Plan your trip, explore the route, and check weather conditions along the way.</p>
+    <a class="button button-light" href="/plan">Plan a trip <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="map-orbit orbit-one"></div><div class="map-orbit orbit-two"></div>
+    <div class="route-line"></div><span class="route-pin pin-start">A</span>
+    <span class="route-pin pin-end">B</span><span class="hero-compass">N</span>
+  </div>
+</section>
+
+<section class="section-block" aria-labelledby="quick-plan-title">
+  <div class="section-heading">
+    <div><p class="eyebrow">START HERE</p><h2 id="quick-plan-title">Where to next?</h2></div>
+    <a class="text-link" href="/plan">Full trip planner <span aria-hidden="true">→</span></a>
+  </div>
+  <form class="quick-trip-form panel" action="/plan" method="get">
+    <label>Starting location
+      <input name="origin" autocomplete="off" placeholder="City, address, or ZIP" required>
+    </label>
+    <label>Destination
+      <input name="destination" autocomplete="off" placeholder="Where are you headed?" required>
+    </label>
+    <label>Departure date
+      <input name="departure_date" type="date" required>
+    </label>
+    <button class="button button-primary" type="submit">Plan this trip</button>
+  </form>
+</section>
+
+<section class="section-block" aria-labelledby="overview-title">
+  <div class="section-heading">
+    <div><p class="eyebrow">YOUR TRAVEL</p><h2 id="overview-title">A quick overview</h2></div>
+  </div>
+  <div class="overview-grid">
+    <article class="overview-card"><span class="card-icon" aria-hidden="true">↗</span>
+      <p class="muted">Upcoming trips</p><strong id="home-trip-count">—</strong></article>
+    <article class="overview-card"><span class="card-icon" aria-hidden="true">◷</span>
+      <p class="muted">Next departure</p><strong id="home-next-date">—</strong></article>
+    <article class="overview-card forecast-overview">
+      <span class="card-icon" aria-hidden="true">☼</span><p class="muted">Next-trip forecast</p>
+      <strong id="home-forecast">Save a trip to see a forecast</strong>
+      <span id="home-forecast-detail" class="muted"></span>
+    </article>
+  </div>
+  <p id="home-alert-summary" class="alert-pill"><span aria-hidden="true">◌</span> Checking planned trips for active alerts…</p>
+  <a class="text-link" href="/alerts">Review all trip alerts ↗</a>
+</section>
+
+<section class="section-block" aria-labelledby="upcoming-title">
+  <div class="section-heading">
+    <div><p class="eyebrow">READY WHEN YOU ARE</p><h2 id="upcoming-title">My upcoming trips</h2></div>
+    <a class="text-link" href="/trips">View all trips <span aria-hidden="true">→</span></a>
+  </div>
+  <div id="home-upcoming-trips" class="trip-grid" aria-live="polite">
+    <div class="skeleton-card" aria-label="Loading trips"></div>
+    <div class="skeleton-card" aria-label="Loading trips"></div>
+  </div>
+</section>
+{% endblock %}
+{% block page_scripts %}<script src="/static/js/trips.js?v=7" defer></script>{% endblock %}

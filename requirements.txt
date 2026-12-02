@@ -1,6 +1,6 @@
-streamlit
+fastapi
+uvicorn
+jinja2
+reportlab<5
 requests
-pandas
 networkx
-folium
-streamlit-folium

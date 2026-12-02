@@ -60,6 +60,58 @@ def is_full_closure(event):
     return is_full and str(event.get("EventType", "")).casefold() == "closures"
 
 
+def describe_route_event(event):
+    event_type = str(event.get("EventType") or "Road event").strip()
+    normalized_type = event_type.casefold()
+    full_closure = is_full_closure(event)
+    if full_closure:
+        title = "Full road closure"
+    elif any(term in normalized_type for term in ("accident", "crash", "collision")):
+        title = "Crash or accident"
+    elif "closure" in normalized_type:
+        title = "Road closure"
+    else:
+        title = event_type.title()
+
+    return {
+        "title": title,
+        "event_type": event_type,
+        "is_full_closure": full_closure,
+        "road": _first_text(
+            event,
+            ("RoadName", "Roadway", "RouteName", "Route", "StreetName"),
+        ),
+        "county": _first_text(event, ("County",)),
+        "description": _first_text(
+            event,
+            ("EventDescription", "Description", "Details", "Comments", "Message"),
+        ),
+        "start": _format_event_time(event.get("StartDate")),
+        "planned_end": _format_event_time(event.get("PlannedEndDate")),
+    }
+
+
+def _first_text(event, keys):
+    for key in keys:
+        value = event.get(key)
+        if value is not None and str(value).strip():
+            return str(value).strip()
+    return ""
+
+
+def _format_event_time(value):
+    try:
+        timestamp = float(value)
+    except (TypeError, ValueError):
+        return ""
+    try:
+        return datetime.fromtimestamp(timestamp, timezone.utc).strftime(
+            "%b %d, %Y %H:%M UTC"
+        )
+    except (OverflowError, OSError, ValueError):
+        return ""
+
+
 def _is_current(event):
     now = datetime.now(timezone.utc).timestamp()
     try:

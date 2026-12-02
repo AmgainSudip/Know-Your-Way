@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#46627f"/>
+    </marker>
+    <style>
+      .title { font: 700 30px Arial, sans-serif; fill: #17324d; }
+      .heading { font: 700 19px Arial, sans-serif; fill: #17324d; }
+      .body { font: 15px Arial, sans-serif; fill: #263d54; }
+      .note { font: italic 14px Arial, sans-serif; fill: #465d74; }
+      .box { stroke: #66829c; stroke-width: 2; rx: 14; }
+      .edge { stroke: #46627f; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+      .dash { stroke-dasharray: 8 6; }
+    </style>
+  </defs>
+  <rect width="1200" height="760" fill="#f3f6fa"/>
+  <text x="600" y="52" text-anchor="middle" class="title">Know Your Way - FastAPI Architecture</text>
+
+  <rect x="45" y="125" width="300" height="210" class="box" fill="#e7f1fb"/>
+  <text x="195" y="163" text-anchor="middle" class="heading">Web Frontend</text>
+  <text x="72" y="203" class="body">Jinja2 templates and responsive CSS</text>
+  <text x="72" y="233" class="body">Vanilla JavaScript and same-origin API</text>
+  <text x="72" y="263" class="body">Leaflet route and stop maps</text>
+  <text x="72" y="293" class="body">Trips, radio, alerts, and itinerary exports</text>
+
+  <rect x="420" y="105" width="350" height="270" class="box" fill="#e8f5ed"/>
+  <text x="595" y="143" text-anchor="middle" class="heading">FastAPI Application</text>
+  <text x="450" y="183" class="body">Pages and validated JSON APIs</text>
+  <text x="450" y="213" class="body">Trip CRUD, locations, and routing</text>
+  <text x="450" y="243" class="body">Forecasts, NWS alerts, and impact</text>
+  <text x="450" y="273" class="body">Nearby services and itinerary exports</text>
+  <text x="450" y="303" class="body">Radio directory and station selection</text>
+  <text x="450" y="333" class="body">SQLite stores trips and ordered stops</text>
+
+  <rect x="835" y="120" width="320" height="220" class="box" fill="#e7f7f7"/>
+  <text x="995" y="158" text-anchor="middle" class="heading">External Services</text>
+  <text x="860" y="198" class="body">Open-Meteo weather forecasts</text>
+  <text x="860" y="228" class="body">NWS official alerts</text>
+  <text x="860" y="258" class="body">Nominatim, OSRM, and Overpass</text>
+  <text x="860" y="288" class="body">OpenStreetMap tiles; DriveNC events</text>
+  <text x="860" y="318" class="body">Radio Browser station streams</text>
+
+  <rect x="420" y="465" width="350" height="135" class="box" fill="#f0ebfb"/>
+  <text x="595" y="503" text-anchor="middle" class="heading">Local SQLite Database</text>
+  <text x="450" y="545" class="body">Saved trips, return dates, and stops</text>
+  <text x="450" y="575" class="body">Location coordinates and trip details</text>
+
+  <rect x="835" y="430" width="320" height="170" class="box" fill="#fff3df"/>
+  <text x="995" y="468" text-anchor="middle" class="heading">Trip Services</text>
+  <text x="860" y="508" class="body">Road routing and alternatives</text>
+  <text x="860" y="538" class="body">Weather and official alert sampling</text>
+  <text x="860" y="568" class="body">Nearby stops, costs, impact, and exports</text>
+
+  <path d="M345 225 H410" class="edge"/>
+  <path d="M770 220 H825" class="edge"/>
+  <path d="M595 375 V455" class="edge"/>
+  <path d="M770 535 H825" class="edge"/>
+  <path d="M835 488 C795 488 800 565 780 565" class="edge"/>
+  <path d="M770 330 C805 330 800 460 825 460" class="edge"/>
+  <path d="M995 420 V350" class="edge"/>
+
+</svg>

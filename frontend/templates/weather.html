@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Weather & Conditions · Know Your Way{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <p class="eyebrow">PLAN WITH CONTEXT</p><h1>Weather & travel conditions</h1>
+  <p>Explore current conditions and forecasts for your saved trips and route locations.</p>
+</header>
+<section class="panel form-grid two-col weather-controls">
+  <label>Saved trip <select id="weather-trip-select"><option value="">Loading trips…</option></select></label>
+  <label>Forecast date <input id="weather-date" type="date"></label>
+</section>
+<div id="weather-current" class="overview-grid"></div>
+<section class="section-block">
+  <div class="section-heading"><div><p class="eyebrow">SAMPLED ROUTE FORECAST</p><h2>Conditions along the journey</h2></div></div>
+  <div id="weather-summary" class="inline-message"></div>
+  <div id="weather-table" class="table-wrap"></div>
+  <div id="weather-map" class="map-frame" aria-label="Route weather map"></div>
+</section>
+{% endblock %}
+{% block page_scripts %}
+<script src="/static/js/maps.js?v=3" defer></script>
+<script src="/static/js/weather.js" defer></script>
+{% endblock %}

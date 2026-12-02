@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Plan a Trip · Know Your Way{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <p class="eyebrow">BUILD YOUR JOURNEY</p>
+  <h1>Plan a trip</h1>
+  <p>Choose your route and dates. We’ll save your trip and bring together route, weather, and travel information.</p>
+</header>
+
+<form id="plan-trip-form" class="form-layout panel" novalidate>
+  <div class="form-section">
+    <h2>Route</h2>
+    <div class="form-grid two-col">
+      <label>Starting location
+        <input id="trip-origin" name="origin" data-location required autocomplete="off"
+               placeholder="City, address, or ZIP">
+        <div class="suggestions" id="origin-suggestions" role="listbox"></div>
+      </label>
+      <label>Destination
+        <input id="trip-destination" name="destination" data-location required autocomplete="off"
+               placeholder="Where are you headed?">
+        <div class="suggestions" id="destination-suggestions" role="listbox"></div>
+      </label>
+    </div>
+    <div class="stops-editor">
+      <div class="inline-heading"><div><h3>Intermediate stops</h3><p class="muted">Optional · added in the order entered</p></div>
+        <button class="button button-outline button-small" id="add-stop" type="button">+ Add stop</button></div>
+      <div id="stop-list"></div>
+    </div>
+  </div>
+
+  <div class="form-section">
+    <h2>Travel dates</h2>
+    <div class="form-grid two-col">
+      <label>Departure date
+        <input id="departure-date" name="departure_date" type="date" required>
+      </label>
+      <label class="checkbox-label return-toggle">
+        <input id="has-return-date" type="checkbox">
+        <span>Add a return date</span>
+      </label>
+      <label id="return-date-field" class="is-hidden">Return date
+        <input id="return-date" name="return_date" type="date">
+      </label>
+      <label>Trip name <span class="muted">(optional)</span>
+        <input id="trip-name" name="name" maxlength="120" placeholder="e.g. Coastal weekend">
+      </label>
+    </div>
+    <label>Trip note <span class="muted">(optional)</span>
+      <textarea id="trip-note" name="note" maxlength="4000" rows="3"
+                placeholder="Add reminders or details for this trip"></textarea>
+    </label>
+  </div>
+
+  <div class="form-actions">
+    <a class="button button-outline" href="/trips">Cancel</a>
+    <button class="button button-primary" type="submit">Save trip and view details</button>
+  </div>
+  <p id="plan-form-message" class="form-message" role="status" aria-live="polite"></p>
+</form>
+{% endblock %}
+{% block page_scripts %}<script src="/static/js/trips.js?v=7" defer></script>{% endblock %}

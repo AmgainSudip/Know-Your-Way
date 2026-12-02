@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Stops &amp; Fuel · Know Your Way{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <p class="eyebrow">PLAN YOUR BREAKS</p>
+  <h1>Stops &amp; fuel</h1>
+  <p>Find restaurants, hotels, restrooms, fuel, attractions, and other services near any location.</p>
+</header>
+<section class="panel" aria-label="Nearby stops and services">
+  {% include "partials/nearby_services.html" %}
+</section>
+{% endblock %}
+{% block page_scripts %}<script src="/static/js/trips.js?v=7" defer></script>{% endblock %}

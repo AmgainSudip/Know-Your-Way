@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Weather Alerts · Know Your Way{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <p class="eyebrow">OFFICIAL WEATHER INFORMATION</p><h1>Weather alerts</h1>
+  <p>Active National Weather Service alerts associated with your upcoming saved trips.</p>
+</header>
+<section class="filter-bar">
+  <label>Trip <select id="alert-trip-filter"><option value="all">All upcoming trips</option></select></label>
+  <label>Minimum severity
+    <select id="alert-severity-filter">
+      <option value="unknown">All severities</option><option value="minor">Minor and above</option>
+      <option value="moderate">Moderate and above</option><option value="severe">Severe and above</option>
+      <option value="extreme">Extreme only</option>
+    </select>
+  </label>
+</section>
+<p id="alerts-status" class="inline-message" role="status" aria-live="polite">Checking official alerts…</p>
+<section id="alerts-list" class="alert-list" aria-live="polite"></section>
+<p class="helper-text">Alert information can change. Follow the latest instructions from the National Weather Service and local officials.</p>
+{% endblock %}
+{% block page_scripts %}<script src="/static/js/alerts.js" defer></script>{% endblock %}

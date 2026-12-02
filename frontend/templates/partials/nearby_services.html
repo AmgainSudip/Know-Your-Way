@@ -1,0 +1,15 @@
+<div class="panel-heading"><div><p class="eyebrow">PLAN YOUR BREAKS</p><h2>Stops, services &amp; fuel</h2>
+  <p class="muted">Search restaurants, hotels, restrooms, fuel, attractions, and other services near your current location.</p></div></div>
+<form id="nearby-search-form" class="nearby-search-form">
+  <label for="nearby-location">Your current location
+    <input id="nearby-location" type="text" autocomplete="off" placeholder="City, address, or ZIP code" required>
+    <span id="nearby-location-suggestions" class="suggestions"></span>
+  </label>
+  <button class="button button-primary" type="submit">Find nearby stops</button>
+</form>
+<p class="helper-text">Nearby listings are approximate and may be incomplete.</p>
+<p id="nearby-service-status" class="inline-message" role="status" aria-live="polite">
+  Enter a location to find nearby services.
+</p>
+<div id="nearby-categories" class="chip-row"></div>
+<div id="nearby-stops" class="stop-grid"></div>

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}My Trips · Know Your Way{% endblock %}
+{% block content %}
+<header class="page-heading page-heading-row">
+  <div><p class="eyebrow">YOUR TRAVEL LIST</p><h1>My trips</h1>
+    <p>Manage saved journeys, revisit conditions, and keep your plans organized.</p></div>
+  <a class="button button-primary" href="/plan">+ Plan a trip</a>
+</header>
+
+<section class="filter-bar" aria-label="Trip filters">
+  <label class="search-control">Search trips
+    <input id="trip-search" type="search" placeholder="Search by name or location">
+  </label>
+  <label>Status
+    <select id="trip-status-filter">
+      <option value="all">All trips</option><option value="upcoming">Upcoming</option>
+      <option value="completed">Completed</option>
+    </select>
+  </label>
+</section>
+<div id="trips-message" class="inline-message" role="status" aria-live="polite"></div>
+<section id="trips-list" class="trip-list" aria-live="polite">
+  <div class="skeleton-card"></div><div class="skeleton-card"></div>
+</section>
+{% endblock %}
+{% block page_scripts %}<script src="/static/js/trips.js?v=7" defer></script>{% endblock %}

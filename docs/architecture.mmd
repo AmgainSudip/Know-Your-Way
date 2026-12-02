@@ -1,0 +1,24 @@
+flowchart LR
+    Browser["Web frontend<br/>Jinja2 · HTML/CSS · vanilla JavaScript<br/>Leaflet maps · persistent radio player"]
+    API["FastAPI application<br/>Pages and JSON APIs<br/>Trips · routes · locations · weather · alerts · radio · exports"]
+    External["External services<br/>Open-Meteo · NWS · Radio Browser<br/>Nominatim · OSRM · Overpass · OpenStreetMap · DriveNC"]
+    SQLite[("Local SQLite<br/>Saved trips · return dates · ordered stops · cost assumptions")]
+    TripServices["Trip services<br/>Road routing and alternatives<br/>Weather and official alert sampling<br/>Route services, cost estimates, impact, and exports"]
+
+    Browser <-->|"same-origin HTTP"| API
+    API --> External
+    API <--> SQLite
+    API --> TripServices
+    TripServices --> External
+    TripServices <--> SQLite
+
+    classDef frontend fill:#e7f1fb,stroke:#66829c,color:#17324d
+    classDef backend fill:#e8f5ed,stroke:#66829c,color:#17324d
+    classDef external fill:#e7f7f7,stroke:#66829c,color:#17324d
+    classDef storage fill:#f0ebfb,stroke:#66829c,color:#17324d
+    classDef services fill:#fff3df,stroke:#66829c,color:#17324d
+    class Browser frontend
+    class API backend
+    class External external
+    class SQLite storage
+    class TripServices services

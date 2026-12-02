@@ -23,6 +23,12 @@ def get_nws_alerts(lat, lon):
                 "description": properties.get("description", "No description provided."),
                 "instruction": properties.get("instruction", ""),
                 "effective": _format_time(properties.get("effective")),
+                "expires": (
+                    _format_time(properties["expires"])
+                    if properties.get("expires")
+                    else "Not provided"
+                ),
+                "area": properties.get("areaDesc", "Affected area not provided."),
                 "polygon": feature.get("geometry"),
                 "url": feature.get("id", ""),
             }
@@ -39,3 +45,11 @@ def _format_time(value):
     if not value:
         return "Now"
     return str(value).replace("T", " ").replace("Z", " UTC")[:16]
+
+
+def is_significant_alert(alert):
+    severity = str(alert.get("severity", "")).lower()
+    event = str(alert.get("title", "")).lower()
+    return severity in {"extreme", "severe"} or any(
+        term in event for term in ("warning", "watch")
+    )

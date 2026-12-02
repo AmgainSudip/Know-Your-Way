@@ -103,3 +103,24 @@ def test_only_full_closure_events_block_route():
     assert not road_closures.is_full_closure(
         {"EventType": "closures", "IsFullClosure": False}
     )
+
+
+def test_route_event_summary_identifies_closures_and_incidents():
+    closure = road_closures.describe_route_event(
+        {
+            "EventType": "closures",
+            "IsFullClosure": True,
+            "RoadName": "I-40",
+            "County": "Wake",
+            "Description": "Road closed for emergency work.",
+        }
+    )
+    accident = road_closures.describe_route_event(
+        {"EventType": "accident", "County": "Durham"}
+    )
+
+    assert closure["title"] == "Full road closure"
+    assert closure["road"] == "I-40"
+    assert closure["description"] == "Road closed for emergency work."
+    assert accident["title"] == "Crash or accident"
+    assert accident["county"] == "Durham"
