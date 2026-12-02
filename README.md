@@ -176,25 +176,13 @@ Know-Your-Way/
 ├── docs/
 │   ├── Architecture.png
 │   ├── architecture.mmd
-│   ├── architecture.svg
-│   ├── prototypeimage1.png
-│   └── prototypeimage2.png
+│   └── architecture.svg
 ├── tests/
 └── data/
     └── trips.sqlite3
 ```
 
-## 7. Screenshots
-
-### Prototype 1
-
-[![Know Your Way prototype 1](docs/prototypeimage1.png)](docs/prototypeimage1.png)
-
-### Prototype 2
-
-[![Know Your Way prototype 2](docs/prototypeimage2.png)](docs/prototypeimage2.png)
-
-## 8. Anticipated Challenges
+## 7. Anticipated Challenges
 
 **Challenge 1: External API Integration**
 
@@ -212,7 +200,7 @@ Emergency alerts may cover counties, polygons, or regions rather than a precise 
 
 Weather, map tiles, geocoding, routing, NWS alerts, and radio streams can change or become unavailable. The application should present limitations and official-source reminders.
 
-## 9. AI-Assisted Development Disclosure
+## 8. AI-Assisted Development Disclosure
 
 **AI Tools Used:** GitHub Copilot and ChatGPT
 
@@ -226,13 +214,13 @@ I am responsible for designing the application, selecting and integrating APIs, 
 
 **Student statement:** I reviewed, tested, and can explain the code and technologies used in this application, including code developed with AI assistance.
 
-## 10. Project Links
+## 9. Project Links
 
 **Repository:** [AmgainSudip/Know-Your-Way](https://github.com/AmgainSudip/Know-Your-Way)
 
 **Run locally:** The application is designed to run as a local FastAPI web application.
 
-## 11. Deliverable Status
+## 10. Deliverable Status
 
 ### Completed and Working
 
@@ -266,7 +254,7 @@ I am responsible for designing the application, selecting and integrating APIs, 
 
 **Deliverable 2 – November 23:** Working API-integrated prototype, repository, core interactions, and implementation status.
 
-**Final Deliverable – December 8:** Complete application, SQLite persistence, automated tests, documentation, screenshots, and final presentation.
+**Final Deliverable – December 8:** Complete application, SQLite persistence, automated tests, documentation, and final presentation.
 
 ## Running the Application
 
