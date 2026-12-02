@@ -22,10 +22,16 @@
   </div>
   <form class="quick-trip-form panel" action="/plan" method="get">
     <label>Starting location
-      <input name="origin" autocomplete="off" placeholder="City, address, or ZIP" required>
+      <input id="quick-origin" name="origin" autocomplete="off" aria-autocomplete="list"
+             aria-controls="quick-origin-suggestions" placeholder="City, address, or ZIP" required>
+      <div class="suggestions" id="quick-origin-suggestions" role="listbox"
+           aria-label="Starting location suggestions"></div>
     </label>
     <label>Destination
-      <input name="destination" autocomplete="off" placeholder="Where are you headed?" required>
+      <input id="quick-destination" name="destination" autocomplete="off" aria-autocomplete="list"
+             aria-controls="quick-destination-suggestions" placeholder="Where are you headed?" required>
+      <div class="suggestions" id="quick-destination-suggestions" role="listbox"
+           aria-label="Destination suggestions"></div>
     </label>
     <label>Departure date
       <input name="departure_date" type="date" required>
@@ -64,4 +70,4 @@
   </div>
 </section>
 {% endblock %}
-{% block page_scripts %}<script src="/static/js/trips.js?v=7" defer></script>{% endblock %}
+{% block page_scripts %}<script src="/static/js/trips.js?v=8" defer></script>{% endblock %}

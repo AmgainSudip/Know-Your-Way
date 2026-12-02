@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const { api, element, formatDate, showMessage, showToast } = window.KYW;
+  const { api, element, formatDate, showMessage, showToast, setupLocationSuggestions } = window.KYW;
   const byId = (id) => document.getElementById(id);
 
   function makeButton(label, className, action) {
@@ -260,49 +260,6 @@
       container.replaceChildren();
       showMessage(message, error.message, "error");
     }
-  }
-
-  function setupLocationSuggestions(inputNode, suggestionsNode) {
-    let timer;
-    let requestId = 0;
-    inputNode.addEventListener("input", () => {
-      inputNode._selectedLocation = null;
-      window.clearTimeout(timer);
-      const query = inputNode.value.trim();
-      suggestionsNode.replaceChildren();
-      if (query.length < 3) return;
-      const currentRequest = ++requestId;
-      timer = window.setTimeout(async () => {
-        try {
-          const locations = await api(`/api/locations/search?q=${encodeURIComponent(query)}&limit=5`);
-          if (currentRequest !== requestId || inputNode.value.trim() !== query) return;
-          const list = element("div", "suggestion-list");
-          for (const location of locations) {
-            const option = element("button", "suggestion-option", location.name);
-            option.type = "button";
-            option.setAttribute("role", "option");
-            option.addEventListener("click", () => {
-              inputNode.value = location.name;
-              inputNode._selectedLocation = location;
-              suggestionsNode.replaceChildren();
-            });
-            list.append(option);
-          }
-          if (locations.length) {
-            suggestionsNode.append(list);
-          } else {
-            suggestionsNode.append(
-              element("p", "helper-text", "No matching locations found."),
-            );
-          }
-        } catch {
-          if (currentRequest !== requestId || inputNode.value.trim() !== query) return;
-          suggestionsNode.append(
-            element("p", "helper-text", "Location search is temporarily unavailable."),
-          );
-        }
-      }, 350);
-    });
   }
 
   function locationValue(inputNode) {

@@ -56,6 +56,53 @@
     node.classList.toggle("is-success", type === "success");
   }
 
+  function setupLocationSuggestions(inputNode, suggestionsNode) {
+    let timer;
+    let requestId = 0;
+    inputNode.setAttribute("aria-expanded", "false");
+    inputNode.addEventListener("input", () => {
+      inputNode._selectedLocation = null;
+      window.clearTimeout(timer);
+      const query = inputNode.value.trim();
+      suggestionsNode.replaceChildren();
+      inputNode.setAttribute("aria-expanded", "false");
+      if (query.length < 3) return;
+      const currentRequest = ++requestId;
+      timer = window.setTimeout(async () => {
+        try {
+          const locations = await api(`/api/locations/search?q=${encodeURIComponent(query)}&limit=5`);
+          if (currentRequest !== requestId || inputNode.value.trim() !== query) return;
+          const list = element("div", "suggestion-list");
+          for (const location of locations) {
+            const option = element("button", "suggestion-option", location.name);
+            option.type = "button";
+            option.setAttribute("role", "option");
+            option.addEventListener("click", () => {
+              inputNode.value = location.name;
+              inputNode._selectedLocation = location;
+              suggestionsNode.replaceChildren();
+              inputNode.setAttribute("aria-expanded", "false");
+            });
+            list.append(option);
+          }
+          if (locations.length) {
+            suggestionsNode.append(list);
+            inputNode.setAttribute("aria-expanded", "true");
+          } else {
+            suggestionsNode.append(
+              element("p", "helper-text", "No matching locations found."),
+            );
+          }
+        } catch {
+          if (currentRequest !== requestId || inputNode.value.trim() !== query) return;
+          suggestionsNode.append(
+            element("p", "helper-text", "Location search is temporarily unavailable."),
+          );
+        }
+      }, 350);
+    });
+  }
+
   function severityRank(value) {
     return ({ unknown: 0, minor: 1, moderate: 2, severe: 3, extreme: 4 })[
       String(value || "unknown").toLowerCase()
@@ -78,6 +125,14 @@
     const query = new URLSearchParams(new FormData(form));
     window.location.assign(`/plan?${query.toString()}`);
   });
+
+  document.querySelectorAll(".quick-trip-form [name='origin'], .quick-trip-form [name='destination']")
+    .forEach((inputNode) => {
+      const suggestionsNode = document.getElementById(
+        inputNode.name === "origin" ? "quick-origin-suggestions" : "quick-destination-suggestions",
+      );
+      if (suggestionsNode) setupLocationSuggestions(inputNode, suggestionsNode);
+    });
 
   const today = new Date();
   const localToday = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
@@ -192,6 +247,7 @@
     formatDate,
     showMessage,
     showToast,
+    setupLocationSuggestions,
     severityRank,
     localToday,
     playRadioStation,
