@@ -1,3 +1,5 @@
+import requests
+
 from modules import geocoding
 
 
@@ -72,6 +74,87 @@ def test_location_search_restricts_us_state_queries_to_the_us(monkeypatch):
     assert results[0]["name"] == "Salisbury, North Carolina, United States"
     assert results[0]["lat"] == 35.6709
     assert results[0]["lon"] == -80.4742
+
+
+def test_location_search_logs_upstream_http_error_details(monkeypatch, caplog):
+    class MockResponse:
+        status_code = 429
+        headers = {
+            "Content-Type": "text/plain",
+            "Retry-After": "1",
+        }
+        text = "Rate limit exceeded"
+
+        def raise_for_status(self):
+            raise requests.HTTPError("429 Client Error", response=self)
+
+    monkeypatch.setattr(
+        geocoding.requests,
+        "get",
+        lambda *_args, **_kwargs: MockResponse(),
+    )
+
+    assert geocoding.search_locations("Chicago") is None
+    assert "status=429" in caplog.text
+    assert "retry_after='1'" in caplog.text
+    assert "Rate limit exceeded" in caplog.text
+
+
+def test_location_search_logs_timeout_and_connection_errors(monkeypatch, caplog):
+    def fail_with(error):
+        def fake_get(*_args, **_kwargs):
+            raise error
+
+        return fake_get
+
+    monkeypatch.setattr(
+        geocoding.requests,
+        "get",
+        fail_with(requests.Timeout("upstream timed out")),
+    )
+    assert geocoding.search_locations("Chicago") is None
+    assert "timed out after 8 seconds" in caplog.text
+
+    caplog.clear()
+    monkeypatch.setattr(
+        geocoding.requests,
+        "get",
+        fail_with(
+            requests.ConnectionError(
+                "connection refused for https://nominatim.openstreetmap.org/"
+                "search?q=Chicago&format=jsonv2"
+            )
+        ),
+    )
+    assert geocoding.search_locations("Chicago") is None
+    assert "Could not connect to Nominatim" in caplog.text
+    assert "connection refused" in caplog.text
+    assert "q=<redacted>" in caplog.text
+    assert "q=Chicago" not in caplog.text
+
+
+def test_location_search_logs_invalid_upstream_json(monkeypatch, caplog):
+    class MockResponse:
+        status_code = 200
+        headers = {"Content-Type": "text/html"}
+        text = "<html>upstream error</html>"
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            raise ValueError("invalid JSON")
+
+    monkeypatch.setattr(
+        geocoding.requests,
+        "get",
+        lambda *_args, **_kwargs: MockResponse(),
+    )
+
+    assert geocoding.search_locations("Chicago") is None
+    assert "Could not decode Nominatim response" in caplog.text
+    assert "status=200" in caplog.text
+    assert "<html>upstream error</html>" in caplog.text
 
 
 def test_standalone_five_digit_postal_code_prefers_us_results(monkeypatch):
