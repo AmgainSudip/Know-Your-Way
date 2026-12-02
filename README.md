@@ -218,6 +218,8 @@ I am responsible for designing the application, selecting and integrating APIs, 
 
 **Repository:** [AmgainSudip/Know-Your-Way](https://github.com/AmgainSudip/Know-Your-Way)
 
+**Live Application:** [https://know-your-way.onrender.com/](https://know-your-way.onrender.com/)
+
 **Run locally:** The application is designed to run as a local FastAPI web application.
 
 ## 10. Deliverable Status
