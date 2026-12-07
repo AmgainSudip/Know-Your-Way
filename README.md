@@ -324,9 +324,18 @@ Run the automated test suite from the repository root:
 python -m pytest -q
 ```
 
+**Latest test run:** December 7, 2026 — `66 passed in 15.23s`.
+
 Tests use isolated SQLite files and mock external services where appropriate.
 The itinerary and expense tests cover persistence, delay propagation, ordering,
 editing, deletion, split totals, budgets, and trip progress.
+
+**Error and edge-case evidence:**
+
+- An invalid fuel-efficiency value of `0` is rejected by the trip-cost API with
+  HTTP `422` rather than being accepted (`tests/test_fastapi_app.py`).
+- A return date earlier than the departure date is rejected with a
+  `ValueError` (`tests/test_trip_storage.py`).
 
 ## Deployment and Privacy
 
