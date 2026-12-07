@@ -9,6 +9,7 @@ from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen import canvas
 
 from backend.services.trips import get_trip_or_404, route_for_trip
+from modules import trip_storage
 
 
 router = APIRouter(prefix="/api/trips", tags=["exports"])
@@ -105,6 +106,25 @@ def export_trip_pdf(trip_id: int):
     )
     if not trip["stops"]:
         lines.append(("None", 11))
+    scheduled = trip_storage.list_itinerary_stops(trip_id)
+    lines.append(("Daily schedule", 12))
+    lines.extend(
+        (f'{stop["stop_date"]} {stop["arrival_time"]} · {stop["category"].title()}: {stop["title"]} ({stop["duration_minutes"]} min)', 10)
+        for stop in scheduled
+    )
+    if not scheduled:
+        lines.append(("No scheduled stops", 10))
+    preferences = trip_storage.get_trip_cost_preferences(trip_id)
+    expenses = trip_storage.list_trip_expenses(trip_id)
+    totals = {}
+    for expense in expenses:
+        totals[expense["currency"]] = totals.get(expense["currency"], 0) + expense["amount"]
+    lines.append(("Trip expenses", 12))
+    lines.extend((f'{currency}: {amount:.2f} actual', 10) for currency, amount in sorted(totals.items()))
+    if not totals:
+        lines.append(("No expenses recorded", 10))
+    if preferences.get("trip_budget") is not None:
+        lines.append((f'Estimated budget: {preferences["currency"]} {preferences["trip_budget"]:.2f}', 10))
     lines.append(
         (
             "Forecasts and route estimates may be incomplete and are not "

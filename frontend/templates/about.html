@@ -7,23 +7,23 @@
 </header>
 <section class="about-grid">
   <article class="panel"><span class="card-icon" aria-hidden="true">⌖</span>
-    <h2>What it does</h2><p>Plan and save road trips, explore route options, estimate fuel and toll costs, find mapped services, review weather and official alerts, and listen to online radio.</p></article>
+    <h2>What it does</h2><p>Plan and save road trips, explore a route map, organize a day-by-day itinerary, track a trip budget and expenses, find nearby services, review weather and official alerts, and listen to online radio.</p></article>
   <article class="panel"><span class="card-icon" aria-hidden="true">◌</span>
     <h2>Why it helps</h2><p>Conditions vary across a route. Seeing weather and official alerts at multiple locations helps travelers prepare and recheck information before leaving.</p></article>
 </section>
 <section class="section-block panel">
   <h2>Technology and data</h2>
   <div class="technology-list"><span>Python · FastAPI</span><span>HTML · CSS · JavaScript</span>
-    <span>SQLite · Jinja2</span><span>Leaflet</span></div>
+    <span>SQLite · Jinja2 · Leaflet</span></div>
   <ul class="source-list">
     <li><a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> provides current conditions and forecasts.</li>
     <li><a href="https://www.weather.gov/documentation/services-web-api" target="_blank" rel="noopener">National Weather Service</a> provides official alerts.</li>
-    <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, Nominatim, and Overpass provide map, location, and nearby-stop data.</li>
+    <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> provides route-map tiles, location search, and nearby-service data through Nominatim and Overpass.</li>
     <li><a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a> provides road routes and duration estimates when available.</li>
     <li><a href="https://api.radio-browser.info/" target="_blank" rel="noopener">Radio Browser</a> provides a free community-maintained station directory; streams may be unavailable and the service has no uptime guarantee.</li>
     <li><a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noopener">U.S. Energy Information Administration</a> publishes weekly regular-gasoline averages for five U.S. regions, not current prices for individual stations.</li>
     <li><a href="https://drivenc.gov/" target="_blank" rel="noopener">DriveNC</a> may provide route-adjacent road events when an API key is configured; its coverage is limited to North Carolina.</li>
   </ul>
 </section>
-<aside class="notice notice-soft"><strong>Important:</strong> Forecasts, route estimates, mapped listings, and alert data may be incomplete or delayed. They are not guarantees of road safety or substitutes for official instructions.</aside>
+<aside class="notice notice-soft"><strong>Important:</strong> Forecasts, route estimates, nearby-service listings, and alert data may be incomplete or delayed. They are not guarantees of road safety or substitutes for official instructions.</aside>
 {% endblock %}

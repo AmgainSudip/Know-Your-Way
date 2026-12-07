@@ -8,7 +8,8 @@ from modules.routing import (
     sample_route_points,
 )
 from modules.travel_stops import find_route_travel_services
-from backend.schemas.trips import RouteRequest
+from modules.stop_planner import StopSearchUnavailable, suggest_lunch_stops
+from backend.schemas.trips import LunchStopRequest, RouteRequest
 from backend.services.trips import (
     get_trip_or_404,
     resolve_location,
@@ -101,3 +102,31 @@ def saved_trip_services(trip_id: int):
         "source": "OpenStreetMap",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+@router.post("/api/trips/{trip_id}/stop-suggestions")
+def lunch_stop_suggestions(trip_id: int, payload: LunchStopRequest):
+    trip = get_trip_or_404(trip_id)
+    if trip["stops"]:
+        raise HTTPException(
+            status_code=422,
+            detail="Lunch suggestions currently work only on trips without stops.",
+        )
+    if any(trip.get(key) is None for key in (
+        "origin_lat", "origin_lon", "destination_lat", "destination_lon"
+    )):
+        raise HTTPException(
+            status_code=422,
+            detail="Choose an origin and destination before finding lunch stops.",
+        )
+    try:
+        return suggest_lunch_stops(
+            (trip["origin_lat"], trip["origin_lon"]),
+            (trip["destination_lat"], trip["destination_lon"]),
+            payload.leave_at,
+            payload.lunch_at,
+            payload.stop_minutes,
+            payload.arrive_by,
+        )
+    except StopSearchUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error

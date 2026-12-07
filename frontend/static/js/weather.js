@@ -165,7 +165,7 @@
         if (!trip) return;
         if (dateInput.value) {
           try {
-            const weather = await loadTripWeather(
+            await loadTripWeather(
               trip.id,
               dateInput.value,
               { tableId: "weather-table", messageId: "weather-summary" },
@@ -178,17 +178,6 @@
               origin: origin.current,
               destination: destination.current,
             });
-            if (window.KYWMaps && weather.route) {
-              window.KYWMaps.renderRouteMap(
-                byId("weather-map"),
-                trip,
-                weather.route,
-                [],
-                [],
-                [],
-                weather,
-              );
-            }
           } catch (error) {
             window.KYW.showMessage(byId("weather-summary"), error.message, "error");
           }

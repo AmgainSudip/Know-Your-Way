@@ -68,10 +68,51 @@ def initialize_database(database_path=None):
                 round_trip INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS itinerary_stops (
+                id INTEGER PRIMARY KEY,
+                trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'custom',
+                stop_date TEXT NOT NULL,
+                arrival_time TEXT NOT NULL,
+                duration_minutes INTEGER NOT NULL DEFAULT 30,
+                actual_arrival TEXT,
+                completed_at TEXT,
+                note TEXT NOT NULL DEFAULT '',
+                lat REAL,
+                lon REAL,
+                UNIQUE(trip_id, position)
+            );
+            CREATE INDEX IF NOT EXISTS itinerary_stops_trip_idx
+                ON itinerary_stops(trip_id, stop_date, position);
+            CREATE TABLE IF NOT EXISTS trip_expenses (
+                id INTEGER PRIMARY KEY,
+                trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL,
+                amount REAL NOT NULL CHECK(amount >= 0),
+                currency TEXT NOT NULL DEFAULT 'USD',
+                expense_date TEXT NOT NULL,
+                split_count INTEGER NOT NULL DEFAULT 1 CHECK(split_count >= 1),
+                note TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS trip_expenses_trip_idx
+                ON trip_expenses(trip_id, expense_date, id);
+            CREATE TABLE IF NOT EXISTS trip_progress (
+                trip_id INTEGER PRIMARY KEY REFERENCES trips(id) ON DELETE CASCADE,
+                started_at TEXT,
+                completed_at TEXT,
+                updated_at TEXT NOT NULL
+            );
             """
         )
         _ensure_column(connection, "trips", "return_date", "TEXT")
         _ensure_column(connection, "trips", "note", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(connection, "trip_cost_preferences", "currency", "TEXT NOT NULL DEFAULT 'USD'")
+        _ensure_column(connection, "trip_cost_preferences", "trip_budget", "REAL")
         _remove_email_storage(connection)
 
 
@@ -124,6 +165,7 @@ def create_trip(
     return_date=None,
     stops=(),
     note="",
+                currency="USD",
 ):
     initialize_database(database_path)
     name = _required_text(name, "Trip name")
@@ -278,13 +320,22 @@ def duplicate_trip(trip_id, database_path=None):
             (new_trip_id, trip_id),
         )
         connection.execute(
+            """INSERT INTO itinerary_stops
+               (trip_id, position, title, category, stop_date, arrival_time,
+                duration_minutes, note, lat, lon)
+               SELECT ?, position, title, category, stop_date, arrival_time,
+                      duration_minutes, note, lat, lon
+               FROM itinerary_stops WHERE trip_id = ?""",
+            (new_trip_id, trip_id),
+        )
+        connection.execute(
             """
             INSERT INTO trip_cost_preferences (
                 trip_id, fuel_efficiency_mpg, fuel_price_per_gallon,
-                toll_budget, round_trip, updated_at
+                toll_budget, round_trip, currency, trip_budget, updated_at
             )
             SELECT ?, fuel_efficiency_mpg, fuel_price_per_gallon,
-                   toll_budget, round_trip, ?
+                   toll_budget, round_trip, currency, trip_budget, ?
             FROM trip_cost_preferences
             WHERE trip_id = ?
             """,
@@ -366,7 +417,7 @@ def get_trip_cost_preferences(trip_id, database_path=None):
         row = connection.execute(
             """
             SELECT fuel_efficiency_mpg, fuel_price_per_gallon, toll_budget,
-                   round_trip
+                   round_trip, currency, trip_budget
             FROM trip_cost_preferences
             WHERE trip_id = ?
             """,
@@ -378,6 +429,8 @@ def get_trip_cost_preferences(trip_id, database_path=None):
             "fuel_price_per_gallon": None,
             "toll_budget": None,
             "round_trip": False,
+            "currency": "USD",
+            "trip_budget": None,
         }
     return {
         **dict(row),
@@ -397,13 +450,15 @@ def save_trip_cost_preferences(trip_id, preferences, database_path=None):
             """
             INSERT INTO trip_cost_preferences (
                 trip_id, fuel_efficiency_mpg, fuel_price_per_gallon,
-                toll_budget, round_trip, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?)
+                toll_budget, round_trip, currency, trip_budget, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(trip_id) DO UPDATE SET
                 fuel_efficiency_mpg = excluded.fuel_efficiency_mpg,
                 fuel_price_per_gallon = excluded.fuel_price_per_gallon,
                 toll_budget = excluded.toll_budget,
                 round_trip = excluded.round_trip,
+                currency = excluded.currency,
+                trip_budget = excluded.trip_budget,
                 updated_at = excluded.updated_at
             """,
             (
@@ -412,10 +467,208 @@ def save_trip_cost_preferences(trip_id, preferences, database_path=None):
                 preferences["fuel_price_per_gallon"],
                 preferences["toll_budget"],
                 int(preferences["round_trip"]),
+                _currency(preferences.get("currency", "USD")),
+                preferences.get("trip_budget"),
                 datetime.now(timezone.utc).isoformat(),
             ),
         )
     return get_trip_cost_preferences(trip_id, database_path)
+
+
+def list_itinerary_stops(trip_id, database_path=None):
+    initialize_database(database_path)
+    with _connection(database_path) as connection:
+        rows = connection.execute(
+            """SELECT * FROM itinerary_stops WHERE trip_id = ?
+               ORDER BY stop_date, position, id""",
+            (trip_id,),
+        ).fetchall()
+    stops = [_scheduled_stop(dict(row)) for row in rows]
+    from datetime import timedelta
+    delays = {}
+    for stop in stops:
+        day = stop["stop_date"]
+        delay = delays.get(day, timedelta())
+        planned_arrival = datetime.fromisoformat(f"{day}T{stop['arrival_time']}")
+        if delay.total_seconds():
+            stop["adjusted_eta"] = (planned_arrival + delay).strftime("%H:%M")
+        planned_departure = planned_arrival + timedelta(minutes=stop["duration_minutes"])
+        timestamp = stop.get("completed_at") or stop.get("actual_arrival")
+        if timestamp:
+            try:
+                actual_departure = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).replace(tzinfo=None)
+                if stop.get("actual_arrival") and not stop.get("completed_at"):
+                    actual_departure += timedelta(minutes=stop["duration_minutes"])
+                delay = actual_departure - planned_departure
+            except ValueError:
+                pass
+        delays[day] = delay
+    return stops
+
+
+def add_itinerary_stop(trip_id, stop, database_path=None):
+    initialize_database(database_path)
+    with _connection(database_path) as connection:
+        if connection.execute("SELECT 1 FROM trips WHERE id = ?", (trip_id,)).fetchone() is None:
+            raise KeyError(f"Trip {trip_id} does not exist.")
+        position = connection.execute(
+            "SELECT COALESCE(MAX(position), -1) + 1 FROM itinerary_stops WHERE trip_id = ?",
+            (trip_id,),
+        ).fetchone()[0]
+        cursor = connection.execute(
+            """INSERT INTO itinerary_stops
+               (trip_id, position, title, category, stop_date, arrival_time,
+                duration_minutes, actual_arrival, completed_at, note, lat, lon)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (trip_id, position, _required_text(stop["title"], "Stop title"), stop["category"],
+             stop["stop_date"], stop["arrival_time"], stop["duration_minutes"],
+             stop.get("actual_arrival"), stop.get("completed_at"), stop.get("note", ""),
+             stop.get("lat"), stop.get("lon")),
+        )
+        _touch_trip(connection, trip_id)
+        return cursor.lastrowid
+
+
+def update_itinerary_stop(trip_id, stop_id, stop, database_path=None):
+    initialize_database(database_path)
+    with _connection(database_path) as connection:
+        cursor = connection.execute(
+            """UPDATE itinerary_stops SET title=?, category=?, stop_date=?, arrival_time=?,
+               duration_minutes=?, actual_arrival=?, completed_at=?, note=?, lat=?, lon=?
+               WHERE trip_id=? AND id=?""",
+            (_required_text(stop["title"], "Stop title"), stop["category"], stop["stop_date"],
+             stop["arrival_time"], stop["duration_minutes"], stop.get("actual_arrival"),
+             stop.get("completed_at"), stop.get("note", ""), stop.get("lat"), stop.get("lon"),
+             trip_id, stop_id),
+        )
+        if cursor.rowcount:
+            _touch_trip(connection, trip_id)
+        return cursor.rowcount > 0
+
+
+def delete_itinerary_stop(trip_id, stop_id, database_path=None):
+    initialize_database(database_path)
+    with _connection(database_path) as connection:
+        cursor = connection.execute("DELETE FROM itinerary_stops WHERE trip_id=? AND id=?", (trip_id, stop_id))
+        if cursor.rowcount:
+            _renumber_itinerary(connection, trip_id)
+            _touch_trip(connection, trip_id)
+        return cursor.rowcount > 0
+
+
+def reorder_itinerary_stops(trip_id, stop_ids, database_path=None):
+    initialize_database(database_path)
+    with _connection(database_path) as connection:
+        existing = [row[0] for row in connection.execute(
+            "SELECT id FROM itinerary_stops WHERE trip_id=? ORDER BY stop_date, position, id", (trip_id,)
+        )]
+        if set(existing) != set(stop_ids) or len(existing) != len(stop_ids):
+            raise ValueError("Provide every itinerary stop exactly once.")
+        connection.execute(
+            "UPDATE itinerary_stops SET position = position + 1000 WHERE trip_id = ?",
+            (trip_id,),
+        )
+        for position, stop_id in enumerate(stop_ids):
+            connection.execute("UPDATE itinerary_stops SET position=? WHERE id=? AND trip_id=?", (position, stop_id, trip_id))
+        _touch_trip(connection, trip_id)
+    return list_itinerary_stops(trip_id, database_path)
+
+
+def list_trip_expenses(trip_id, database_path=None):
+    initialize_database(database_path)
+    with _connection(database_path) as connection:
+        rows = connection.execute("SELECT * FROM trip_expenses WHERE trip_id=? ORDER BY expense_date, id", (trip_id,)).fetchall()
+    return [dict(row) for row in rows]
+
+
+def save_trip_expense(trip_id, expense, database_path=None, expense_id=None):
+    initialize_database(database_path)
+    now = datetime.now(timezone.utc).isoformat()
+    currency = _currency(expense["currency"])
+    with _connection(database_path) as connection:
+        if connection.execute("SELECT 1 FROM trips WHERE id=?", (trip_id,)).fetchone() is None:
+            raise KeyError(f"Trip {trip_id} does not exist.")
+        values = (_required_text(expense["title"], "Expense title"), expense["category"],
+                  float(expense["amount"]), currency, expense["expense_date"],
+                  int(expense["split_count"]), expense.get("note", ""))
+        if expense_id is None:
+            cursor = connection.execute(
+                """INSERT INTO trip_expenses (trip_id,title,category,amount,currency,expense_date,split_count,note,created_at,updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)""", (trip_id, *values, now, now))
+            result_id = cursor.lastrowid
+        else:
+            cursor = connection.execute(
+                """UPDATE trip_expenses SET title=?,category=?,amount=?,currency=?,expense_date=?,split_count=?,note=?,updated_at=?
+                   WHERE trip_id=? AND id=?""", (*values, now, trip_id, expense_id))
+            if not cursor.rowcount:
+                return None
+            result_id = expense_id
+        _touch_trip(connection, trip_id)
+        row = connection.execute("SELECT * FROM trip_expenses WHERE id=?", (result_id,)).fetchone()
+    return dict(row)
+
+
+def delete_trip_expense(trip_id, expense_id, database_path=None):
+    initialize_database(database_path)
+    with _connection(database_path) as connection:
+        cursor = connection.execute("DELETE FROM trip_expenses WHERE trip_id=? AND id=?", (trip_id, expense_id))
+        if cursor.rowcount:
+            _touch_trip(connection, trip_id)
+        return cursor.rowcount > 0
+
+
+def get_trip_progress(trip_id, database_path=None):
+    initialize_database(database_path)
+    with _connection(database_path) as connection:
+        row = connection.execute("SELECT * FROM trip_progress WHERE trip_id=?", (trip_id,)).fetchone()
+    return dict(row) if row else {"trip_id": trip_id, "started_at": None, "completed_at": None}
+
+
+def set_trip_progress(trip_id, action, database_path=None):
+    if action not in {"start", "complete", "reopen"}:
+        raise ValueError("Unknown trip progress action.")
+    initialize_database(database_path)
+    now = datetime.now(timezone.utc).isoformat()
+    with _connection(database_path) as connection:
+        if connection.execute("SELECT 1 FROM trips WHERE id=?", (trip_id,)).fetchone() is None:
+            raise KeyError(f"Trip {trip_id} does not exist.")
+        current = connection.execute("SELECT started_at FROM trip_progress WHERE trip_id=?", (trip_id,)).fetchone()
+        started = (current[0] if current else None) or (now if action == "start" else None)
+        completed = now if action == "complete" else None
+        if action == "reopen":
+            started = current[0] if current else None
+        connection.execute(
+            """INSERT INTO trip_progress(trip_id,started_at,completed_at,updated_at) VALUES(?,?,?,?)
+               ON CONFLICT(trip_id) DO UPDATE SET started_at=excluded.started_at, completed_at=excluded.completed_at, updated_at=excluded.updated_at""",
+            (trip_id, started, completed, now))
+        _touch_trip(connection, trip_id)
+    return get_trip_progress(trip_id, database_path)
+
+
+def _scheduled_stop(stop):
+    from datetime import datetime, timedelta
+    planned = datetime.fromisoformat(f"{stop['stop_date']}T{stop['arrival_time']}")
+    stop["planned_departure"] = (planned + timedelta(minutes=stop["duration_minutes"])).isoformat(timespec="minutes")
+    stop["adjusted_eta"] = stop["arrival_time"]
+    stop["actual_completion"] = stop["completed_at"]
+    return stop
+
+
+def _renumber_itinerary(connection, trip_id):
+    rows = connection.execute("SELECT id FROM itinerary_stops WHERE trip_id=? ORDER BY stop_date, position, id", (trip_id,)).fetchall()
+    for position, row in enumerate(rows):
+        connection.execute("UPDATE itinerary_stops SET position=? WHERE id=?", (position, row["id"]))
+
+
+def _touch_trip(connection, trip_id):
+    connection.execute("UPDATE trips SET updated_at=? WHERE id=?", (datetime.now(timezone.utc).isoformat(), trip_id))
+
+
+def _currency(value):
+    currency = str(value or "").strip().upper()
+    if len(currency) != 3 or not currency.isalpha():
+        raise ValueError("Currency must be a three-letter code, such as USD.")
+    return currency
 
 
 def _required_text(value, label):

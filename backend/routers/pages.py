@@ -46,7 +46,7 @@ def trip_details(request: Request, trip_id: int):
     return _render(
         request,
         "trip_details.html",
-        "trips",
+        "trip-details",
         trip_id=trip_id,
         trip_name=trip["name"],
         map_required=True,
@@ -55,12 +55,7 @@ def trip_details(request: Request, trip_id: int):
 
 @router.get("/weather")
 def weather(request: Request):
-    return _render(
-        request,
-        "weather.html",
-        "weather",
-        map_required=True,
-    )
+    return _render(request, "weather.html", "weather")
 
 
 @router.get("/alerts")

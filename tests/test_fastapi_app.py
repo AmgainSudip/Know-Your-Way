@@ -27,6 +27,7 @@ def test_fastapi_pages_and_trip_crud_use_configured_database(tmp_path, monkeypat
         assert "<canvas" not in weather_page
         assert "chart.js" not in weather_page
         homepage = client.get("/").text
+        assert 'class="hero"' not in homepage
         assert 'href="/radio"' in homepage
         assert 'id="global-radio-player"' in homepage
         assert 'id="global-radio-audio"' in homepage
@@ -66,14 +67,39 @@ def test_fastapi_pages_and_trip_crud_use_configured_database(tmp_path, monkeypat
         details_page = client.get(f"/trips/{trip['id']}")
         assert details_page.status_code == 200
         assert f'data-trip-id="{trip["id"]}"' in details_page.text
+        assert 'data-page="trip-details"' in details_page.text
+        for section in ("explore", "itinerary", "expenses", "conditions"):
+            assert f'data-tab="{section}"' in details_page.text
+            assert f'data-panel="{section}"' in details_page.text
+        itinerary_section = details_page.text.index('data-panel="itinerary"')
+        expenses_section = details_page.text.index('data-panel="expenses"')
+        conditions_section = details_page.text.index('data-panel="conditions"')
+        assert itinerary_section < details_page.text.index('id="itinerary-form"') < expenses_section
+        assert expenses_section < details_page.text.index('id="trip-expense-form"') < conditions_section
+        assert 'id="trip-cost-form"' in details_page.text
+        assert 'id="trip-budget-form"' in details_page.text
+        assert 'id="route-map"' in details_page.text
+        assert 'id="route-directions"' in details_page.text
+        assert 'id="open-directions"' not in details_page.text
+        assert "leaflet" in details_page.text.lower()
         assert "<canvas" not in details_page.text.lower()
         assert 'id="nearby-search-form"' in details_page.text
         assert 'id="trip-note-panel"' in details_page.text
+        assert 'class="tabs trip-dashboard-tabs"' in details_page.text
+        add_stop_section = details_page.text.index('class="details-disclosure add-stop-details"')
+        assert add_stop_section < details_page.text.index('id="lunch-stop-panel"')
+        assert add_stop_section < details_page.text.index('id="nearby-search-form"')
+        assert details_page.text.count('id="itinerary-list"') == 1
+        assert details_page.text.count('id="trip-stops-list"') == 1
         assert 'id="regional-fuel-prices"' not in details_page.text
         assert 'id="state-fuel-price"' not in details_page.text
         assert "Regional gasoline averages" not in details_page.text
         assert 'id="nearby-map"' not in details_page.text
         assert 'id="road-events"' in details_page.text
+        weather_page = client.get("/weather")
+        assert weather_page.status_code == 200
+        assert 'id="weather-map"' not in weather_page.text
+        assert "leaflet" not in weather_page.text.lower()
 
         listed = client.get("/api/trips")
         assert listed.status_code == 200
@@ -338,6 +364,8 @@ def test_trip_cost_preferences_and_route_services_are_saved_and_returned(
             "fuel_price_per_gallon": None,
             "toll_budget": None,
             "round_trip": False,
+            "currency": "USD",
+            "trip_budget": None,
         }
 
         updated = client.put(

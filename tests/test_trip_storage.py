@@ -182,6 +182,8 @@ def test_trip_cost_preferences_persist_and_duplicate_with_trip(tmp_path):
         "fuel_price_per_gallon": 3.49,
         "toll_budget": 14.0,
         "round_trip": True,
+        "currency": "USD",
+        "trip_budget": None,
     }
 
     saved = trip_storage.save_trip_cost_preferences(

@@ -10,60 +10,135 @@
   </div>
 </header>
 <div id="trip-details" data-trip-id="{{ trip_id }}">
-  <div class="metric-grid" id="trip-metrics"></div>
-  <nav class="tabs" role="tablist" aria-label="Trip information">
-    <button class="tab-button is-active" role="tab" aria-selected="true" data-tab="overview">Overview</button>
-    <button class="tab-button" role="tab" aria-selected="false" data-tab="weather">Weather</button>
-    <button class="tab-button" role="tab" aria-selected="false" data-tab="routes">Route options</button>
-    <button class="tab-button" role="tab" aria-selected="false" data-tab="stops">Stops & fuel</button>
-    <button class="tab-button" role="tab" aria-selected="false" data-tab="impact">Impact & alerts</button>
+  <nav class="tabs trip-dashboard-tabs" role="tablist" aria-label="Trip sections">
+    <button class="tab-button is-active" id="trip-tab-explore" role="tab" aria-selected="true" aria-controls="trip-panel-explore" data-tab="explore">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Explore</span>
+    </button>
+    <button class="tab-button" id="trip-tab-itinerary" role="tab" aria-selected="false" aria-controls="trip-panel-itinerary" data-tab="itinerary">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 4h2m3 0h2m-7 3h2"/></svg><span>Itinerary</span>
+    </button>
+    <button class="tab-button" id="trip-tab-expenses" role="tab" aria-selected="false" aria-controls="trip-panel-expenses" data-tab="expenses">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-5 5h2"/></svg><span>Expenses</span>
+    </button>
+    <button class="tab-button" id="trip-tab-conditions" role="tab" aria-selected="false" aria-controls="trip-panel-conditions" data-tab="conditions">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7Z"/><path d="m9 14 1.5-2 1.5 2 1.5-2 1.5 2"/></svg><span>Conditions</span>
+    </button>
   </nav>
 
-  <section class="tab-panel is-visible" role="tabpanel" data-panel="overview">
-    <div class="panel panel-heading"><div><p class="eyebrow">YOUR ROUTE</p><h2>Trip overview</h2>
-      <p id="trip-route-summary" class="muted"></p></div>
-      <a id="open-directions" class="text-link" target="_blank" rel="noopener">Open driving directions ↗</a></div>
-    <section id="trip-note-panel" class="panel" aria-labelledby="trip-note-heading" hidden>
+  <section class="tab-panel is-visible" id="trip-panel-explore" role="tabpanel" aria-labelledby="trip-tab-explore" data-panel="explore">
+    <section class="panel section-block route-overview" aria-labelledby="route-overview-heading">
+      <div class="section-heading"><div><p class="eyebrow">YOUR ROUTE</p><h2 id="route-overview-heading">Explore your route</h2></div></div>
+      <div id="route-map" class="map-frame" role="img" aria-label="Map showing your planned route"></div>
+      <div class="route-summary">
+        <div class="metric-grid" id="trip-metrics"></div>
+        <p id="trip-route-summary" class="muted"></p>
+      </div>
+    </section>
+    <details class="details-disclosure route-details">
+      <summary>Route details</summary>
+      <section class="section-block" aria-labelledby="route-directions-heading">
+        <h3 id="route-directions-heading">Directions</h3>
+        <ol id="route-directions"><li class="muted">Loading directions…</li></ol>
+      </section>
+      <section class="section-block" aria-labelledby="route-options-heading">
+        <h3 id="route-options-heading">Alternative routes</h3>
+        <p class="muted">Alternatives are provided only when the routing service returns them.</p>
+        <div id="route-alternatives" class="route-option-grid"><p class="muted">Loading route options…</p></div>
+      </section>
+      <section class="section-block" aria-labelledby="route-stops-heading">
+        <h3 id="route-stops-heading">Route stops</h3>
+        <p class="muted">Stops here change the route. Add timed activities and breaks in Itinerary.</p>
+        <div id="trip-stops-list" class="stop-chip-list"></div>
+      </section>
+    </details>
+  </section>
+
+  <section class="tab-panel" id="trip-panel-itinerary" role="tabpanel" aria-labelledby="trip-tab-itinerary" data-panel="itinerary" hidden>
+    <section class="panel section-block" aria-labelledby="trip-progress-heading">
+      <div class="section-heading"><div><p class="eyebrow">TRIP PROGRESS</p><h2 id="trip-progress-heading">Your journey</h2><p id="trip-progress-summary" class="muted"></p></div>
+        <div class="button-row"><button id="trip-start-button" class="button button-outline" type="button">Start trip</button><button id="trip-complete-button" class="button button-primary" type="button">Mark complete</button><button id="trip-reopen-button" class="button button-outline" type="button" hidden>Reopen trip</button></div>
+      </div><p id="trip-progress-message" class="helper-text" role="status" aria-live="polite"></p>
+    </section>
+    <section id="trip-note-panel" class="panel section-block" aria-labelledby="trip-note-heading" hidden>
       <h3 id="trip-note-heading">Trip note</h3>
       <p id="trip-note-text"></p>
     </section>
-    <div id="route-map" class="map-frame" aria-label="Interactive trip route map"></div>
-    <div id="trip-stops-list" class="stop-chip-list"></div>
-    <details class="details-disclosure"><summary>Route directions</summary><ol id="route-directions"></ol></details>
-    <section id="cost-panel" class="section-block panel cost-panel" aria-labelledby="cost-title">
-      <div class="section-heading">
-        <div><p class="eyebrow">PERSONAL ESTIMATE</p><h2 id="cost-title">Trip cost calculator</h2>
-          <p class="muted">Uses your vehicle and price assumptions; no prices are invented or fetched as live data.</p></div>
-      </div>
-      <form id="trip-cost-form" class="cost-form">
-        <label>Fuel economy (mpg)
-          <input id="cost-mpg" type="number" min="1" max="200" step="0.1" inputmode="decimal" placeholder="e.g. 28">
-        </label>
-        <label>Fuel price assumption (USD per gallon)
-          <input id="cost-fuel-price" type="number" min="0" max="20" step="0.001" inputmode="decimal" placeholder="Enter a price to estimate with">
-        </label>
-        <label>Optional toll budget (USD, one way)
-          <input id="cost-toll-budget" type="number" min="0" max="10000" step="0.01" inputmode="decimal" placeholder="Not included unless entered">
-        </label>
-        <label class="checkbox-label cost-roundtrip">
-          <input id="cost-roundtrip" type="checkbox">
-          <span>Estimate a return trip on the same route</span>
-        </label>
-        <button class="button button-primary" type="submit">Save assumptions</button>
-      </form>
-      <p id="cost-estimate" class="cost-estimate" role="status" aria-live="polite">
-        Enter fuel economy and a fuel price assumption to estimate fuel costs.
-      </p>
-      <p id="cost-message" class="helper-text" role="status" aria-live="polite"></p>
+    <section class="panel section-block" aria-labelledby="itinerary-heading">
+      <div class="section-heading"><div><p class="eyebrow">DAILY SCHEDULE</p><h2 id="itinerary-heading">Your itinerary</h2><p class="muted">Planned arrivals are estimates. Recorded delays carry forward to later stops that day; travel times are not recalculated live.</p></div></div>
+      <div id="itinerary-list" class="itinerary-list" aria-live="polite"></div>
+      <details class="details-disclosure add-stop-details">
+        <summary>Add a stop</summary>
+        <section id="lunch-stop-panel" class="add-stop-feature" aria-labelledby="lunch-stop-title" hidden>
+          <h3 id="lunch-stop-title">Find a lunch stop that fits</h3>
+          <p class="muted">Compare a lunch stop on your outbound drive. Use this for same-day trips within one time zone.
+            Estimates exclude live traffic. Restaurant hours are not verified.</p>
+          <form id="lunch-stop-form" class="form-grid two-col">
+            <label>Leave at <input type="time" name="leave_at" value="11:00" required></label>
+            <label>Lunch around (±30 minutes) <input type="time" name="lunch_at" value="12:00" required></label>
+            <label>Minutes at lunch <input type="number" name="stop_minutes" value="30" min="5" max="180" step="1" required></label>
+            <label>Arrive by (optional) <input type="time" name="arrive_by"></label>
+            <div><button type="submit" class="button button-primary">Find lunch stops</button></div>
+          </form>
+          <p id="lunch-stop-status" class="form-message" role="status" aria-live="polite"></p>
+          <div id="lunch-stop-results" class="card-grid"></div>
+        </section>
+        <form id="itinerary-form" class="form-grid two-col add-itinerary-form">
+          <label>Stop name <input name="title" maxlength="160" required></label>
+          <label>Type <select name="category"><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="rest">Rest</option><option value="fuel">Fuel</option><option value="attraction">Attraction</option><option value="lodging">Lodging</option><option value="custom">Custom</option></select></label>
+          <label>Date <input name="stop_date" type="date" required></label>
+          <label>Planned arrival <input name="arrival_time" type="time" required></label>
+          <label>Time here (minutes) <input name="duration_minutes" type="number" min="0" max="1440" value="30" required></label>
+          <label>Note <input name="note" maxlength="1000"></label>
+          <button class="button button-primary" type="submit">Add to itinerary</button>
+        </form>
+        <section class="add-stop-feature" aria-labelledby="nearby-services-heading">
+          {% include "partials/nearby_services.html" %}
+        </section>
+      </details>
     </section>
+  </section>
+
+  <section class="tab-panel" id="trip-panel-expenses" role="tabpanel" aria-labelledby="trip-tab-expenses" data-panel="expenses" hidden>
+    <section class="panel section-block" aria-labelledby="expenses-heading">
+      <div class="section-heading"><div><p class="eyebrow">TRIP SPENDING</p><h2 id="expenses-heading">Expenses</h2><p class="muted">Keep a simple record of what you spend during this trip.</p></div></div>
+      <div id="expense-summary" class="expense-summary" aria-live="polite"></div>
+      <form id="trip-budget-form" class="budget-form">
+        <label>Trip budget (USD) <input name="trip_budget" type="number" min="0" max="10000000" step="0.01" placeholder="Set a budget"></label>
+        <button class="button button-outline" type="submit">Save budget</button>
+      </form>
+      <form id="trip-expense-form" class="form-grid two-col">
+        <label>Description <input name="title" maxlength="160" required></label>
+        <label>Category <select name="category"><option value="fuel">Fuel</option><option value="food">Food</option><option value="lodging">Lodging</option><option value="tolls">Tolls</option><option value="activities">Activities</option><option value="parking">Parking</option><option value="other">Other</option></select></label>
+        <label>Amount (USD) <input name="amount" type="number" min="0" max="10000000" step="0.01" required></label>
+        <label>Date <input name="expense_date" type="date" required></label>
+        <button class="button button-primary" type="submit">Add expense</button>
+      </form>
+      <div id="expense-list" class="expense-list" aria-live="polite"></div>
+      <details class="details-disclosure">
+        <summary>Cost assumptions</summary>
+        <p class="muted">Optional estimates only. Fuel and toll costs are not live quotes.</p>
+        <form id="trip-cost-form" class="form-grid two-col">
+          <label>Fuel economy (mpg) <input name="fuel_efficiency_mpg" type="number" min="1" max="200" step="0.1"></label>
+          <label>Fuel price per gallon (USD) <input name="fuel_price_per_gallon" type="number" min="0" max="20" step="0.01"></label>
+          <label>Toll estimate (USD) <input name="toll_budget" type="number" min="0" max="10000" step="0.01"></label>
+          <label class="checkbox-label"><input name="round_trip" type="checkbox"> Include return distance</label>
+          <button class="button button-outline" type="submit">Save assumptions</button>
+        </form>
+        <p id="trip-cost-estimate" class="helper-text" aria-live="polite"></p>
+        <p id="trip-cost-message" class="form-message" role="status" aria-live="polite"></p>
+      </details>
+    </section>
+    <section id="trip-summary-panel" class="panel section-block" aria-labelledby="trip-summary-heading" hidden>
+      <p class="eyebrow">AFTER THE TRIP</p><h2 id="trip-summary-heading">Trip summary</h2><div id="trip-summary-content"></div>
+    </section>
+  </section>
+
+  <section class="tab-panel" id="trip-panel-conditions" role="tabpanel" aria-labelledby="trip-tab-conditions" data-panel="conditions" hidden>
     <section class="overview-weather panel" aria-labelledby="overview-weather-title">
       <h2 id="overview-weather-title">Weather along this trip</h2>
       <p id="overview-weather-summary" class="muted">Loading available forecast data…</p>
       <a class="text-link" href="/weather">Open trip weather details ↗</a>
     </section>
-  </section>
-
-  <section class="tab-panel" role="tabpanel" data-panel="weather" hidden>
     <div class="panel-heading"><div><p class="eyebrow">FORECAST WINDOW</p><h2>Weather along the route</h2>
       <p class="muted">Forecasts are shown only when the provider has data.</p></div></div>
     <div id="route-weather-summary" class="inline-message"></div>
@@ -73,19 +148,6 @@
       <p class="helper-text">Hourly forecasts describe conditions at your starting point, not at arrival along the route.</p>
       <div id="departure-comparison"></div>
     </details>
-  </section>
-
-  <section class="tab-panel" role="tabpanel" data-panel="routes" hidden>
-    <div class="panel-heading"><div><p class="eyebrow">ROUTE OPTIONS</p><h2>Compare available routes</h2>
-      <p class="muted">Alternatives are provided only when the routing service returns them.</p></div></div>
-    <div id="route-alternatives" class="route-option-grid"><p class="muted">Loading route options…</p></div>
-  </section>
-
-  <section class="tab-panel" role="tabpanel" data-panel="stops" hidden>
-    {% include "partials/nearby_services.html" %}
-  </section>
-
-  <section class="tab-panel" role="tabpanel" data-panel="impact" hidden>
     <div class="panel-heading"><div><p class="eyebrow">TRAVEL CONDITIONS</p><h2>Travel impact summary</h2></div></div>
     <div id="impact-summary" class="impact-summary"></div>
     <section class="road-events-section" aria-labelledby="road-events-title">
@@ -97,11 +159,13 @@
     <h3 class="section-subheading">Official NWS weather alerts</h3>
     <div id="trip-alerts" class="alert-list"></div>
   </section>
+
 </div>
 <div id="trip-details-message" class="inline-message" role="status" aria-live="polite"></div>
 {% endblock %}
 {% block page_scripts %}
-<script src="/static/js/maps.js?v=3" defer></script>
-<script src="/static/js/weather.js?v=2" defer></script>
-<script src="/static/js/trips.js?v=8" defer></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+<script src="/static/js/maps.js?v=1" defer></script>
+<script src="/static/js/weather.js?v=3" defer></script>
+<script src="/static/js/trips.js?v=13" defer></script>
 {% endblock %}

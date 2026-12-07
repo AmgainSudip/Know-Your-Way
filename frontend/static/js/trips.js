@@ -445,79 +445,324 @@
     container.append(card);
   }
 
-  function setupTripCostCalculator(tripId, distanceKm) {
-    const form = byId("trip-cost-form");
-    if (!form) return;
-    const mpg = byId("cost-mpg");
-    const price = byId("cost-fuel-price");
-    const tolls = byId("cost-toll-budget");
-    const roundTrip = byId("cost-roundtrip");
-    const estimate = byId("cost-estimate");
-    const message = byId("cost-message");
-    const currency = new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: "USD",
+  function setupItineraryAndExpenses(trip) {
+    const id = trip.id;
+    const dayMin = trip.departure_date;
+    const dayMax = trip.return_date || trip.departure_date;
+    const itineraryForm = byId("itinerary-form");
+    const expenseForm = byId("trip-expense-form");
+    const budgetForm = byId("trip-budget-form");
+    const costForm = byId("trip-cost-form");
+    let routeDistanceKm = null;
+    const itineraryPayload = (stop, changes = {}) => ({
+      title: stop.title,
+      category: stop.category,
+      stop_date: stop.stop_date,
+      arrival_time: stop.arrival_time,
+      duration_minutes: stop.duration_minutes,
+      actual_arrival: stop.actual_arrival || null,
+      completed_at: stop.completed_at || null,
+      note: stop.note || "",
+      lat: stop.lat ?? null,
+      lon: stop.lon ?? null,
+      ...changes,
     });
-
-    function updateEstimate() {
-      const efficiency = Number(mpg.value);
-      const fuelPrice = Number(price.value);
-      if (!mpg.value || !price.value || efficiency <= 0 || fuelPrice < 0) {
-        estimate.textContent =
-          "Enter fuel economy and a fuel price assumption to estimate fuel costs.";
-        return;
+    for (const control of [itineraryForm?.elements.stop_date, expenseForm?.elements.expense_date]) {
+      if (control) { control.min = dayMin; control.max = dayMax; control.value = dayMin; }
+    }
+    const money = (amount, currency) => {
+      try { return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount); }
+      catch { return `${currency} ${Number(amount).toFixed(2)}`; }
+    };
+    async function loadItinerary() {
+      const { stops } = await api(`/api/trips/${id}/itinerary`);
+      const list = byId("itinerary-list");
+      list.replaceChildren();
+      if (!stops.length) list.append(element("p", "muted", "No timed stops yet. Add meals, breaks, fuel, lodging, or activities to build a day-by-day plan."));
+      const groups = new Map();
+      for (const [index, stop] of stops.entries()) {
+        if (!groups.has(stop.stop_date)) groups.set(stop.stop_date, []);
+        groups.get(stop.stop_date).push({ index, stop });
       }
-      const multiplier = roundTrip.checked ? 2 : 1;
-      const distanceMiles = (distanceKm / 1.609344) * multiplier;
-      const gallons = distanceMiles / efficiency;
-      const fuelCost = gallons * fuelPrice;
-      const tollCost = tolls.value ? Number(tolls.value) * multiplier : null;
-      const total = fuelCost + (tollCost || 0);
-      const tollSummary = tollCost === null
-        ? "Tolls excluded"
-        : `entered toll budget ${currency.format(tollCost)}`;
-      estimate.textContent =
-        `${distanceMiles.toFixed(0)} mi · ${gallons.toFixed(1)} gal · ` +
-        `Fuel ${currency.format(fuelCost)} · ${tollSummary} · ` +
-        `Estimated total ${currency.format(total)}`;
+      for (const [date, dayStops] of groups) {
+        const day = element("section", "itinerary-day");
+        day.append(element("h3", "itinerary-day-heading", formatDate(date)));
+        for (const { index, stop } of dayStops) {
+          const card = element("article", `itinerary-card${stop.completed_at ? " is-complete" : ""}`);
+          const title = element("div", "itinerary-card-title");
+          title.append(element("span", `status-chip${stop.completed_at ? " completed" : ""}`, stop.category), element("h4", "", stop.title));
+          const eta = stop.adjusted_eta !== stop.arrival_time ? ` · adjusted ${stop.adjusted_eta}` : "";
+          card.append(title, element("p", "itinerary-time", `Planned ${stop.arrival_time}${eta} · ${stop.duration_minutes} min`));
+          if (stop.actual_arrival) card.append(element("p", "muted", `Actual arrival: ${new Date(stop.actual_arrival).toLocaleString()}`));
+          if (stop.completed_at) card.append(element("p", "muted", `Completed: ${new Date(stop.completed_at).toLocaleString()}`));
+          if (stop.note) card.append(element("p", "muted", stop.note));
+          const actualDetails = element("details", "actual-time-details");
+          actualDetails.append(element("summary", "", "Record actual times"));
+          const actualForm = element("form", "actual-arrival-form");
+          const actual = document.createElement("input");
+          actual.type = "datetime-local";
+          actual.setAttribute("aria-label", `Actual arrival at ${stop.title}`);
+          const completed = document.createElement("input");
+          completed.type = "datetime-local";
+          completed.setAttribute("aria-label", `Actual completion at ${stop.title}`);
+          if (stop.actual_arrival) actual.value = stop.actual_arrival.slice(0, 16);
+          if (stop.completed_at) completed.value = stop.completed_at.slice(0, 16);
+          const markTimes = element("button", "button button-outline button-small", "Save actual times");
+          markTimes.type = "submit";
+          actualForm.append(
+            labeledControl("Actual arrival", actual),
+            labeledControl("Actual completion", completed),
+            markTimes,
+          );
+          actualForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const payload = itineraryPayload(stop, {
+              actual_arrival: actual.value ? new Date(actual.value).toISOString() : null,
+              completed_at: completed.value ? new Date(completed.value).toISOString() : null,
+            });
+            try {
+              await api(`/api/trips/${id}/itinerary/${stop.id}`, { method: "PUT", body: JSON.stringify(payload) });
+              await loadItinerary();
+            } catch (error) { showToast(error.message, "error"); }
+          });
+          actualDetails.append(actualForm);
+          const up = makeButton("Move up", "button-outline button-small", () => move(index, -1));
+          const down = makeButton("Move down", "button-outline button-small", () => move(index, 1));
+          up.disabled = index === 0 || stops[index - 1]?.stop_date !== stop.stop_date;
+          down.disabled = index === stops.length - 1 || stops[index + 1]?.stop_date !== stop.stop_date;
+          const edit = makeButton("Edit", "button-outline button-small", async () => {
+            const title = window.prompt("Stop name", stop.title);
+            if (title === null) return;
+            const arrival = window.prompt("Planned arrival (HH:MM)", stop.arrival_time);
+            if (arrival === null) return;
+            const duration = window.prompt("Planned duration in minutes", String(stop.duration_minutes));
+            if (duration === null) return;
+            try {
+              await api(`/api/trips/${id}/itinerary/${stop.id}`, { method: "PUT", body: JSON.stringify({
+                ...itineraryPayload(stop), title, arrival_time: arrival, duration_minutes: Number(duration),
+              }) });
+              await loadItinerary();
+            } catch (error) { showToast(error.message, "error"); }
+          });
+          const complete = makeButton(
+            stop.completed_at ? "Reopen" : "Mark complete",
+            "button-outline button-small",
+            async () => {
+              try {
+                await api(`/api/trips/${id}/itinerary/${stop.id}`, {
+                  method: "PUT",
+                  body: JSON.stringify({
+                    ...itineraryPayload(stop),
+                    completed_at: stop.completed_at ? null : new Date().toISOString(),
+                  }),
+                });
+                await loadItinerary();
+              } catch (error) { showToast(error.message, "error"); }
+            },
+          );
+          const remove = makeButton("Remove", "button-outline button-small", async () => {
+            if (!window.confirm(`Remove ${stop.title} from this itinerary?`)) return;
+            try { await api(`/api/trips/${id}/itinerary/${stop.id}`, { method: "DELETE" }); await loadItinerary(); }
+            catch (error) { showToast(error.message, "error"); }
+          });
+          const actions = element("div", "button-row itinerary-actions");
+          actions.append(complete, up, down, edit, remove);
+          card.append(actualDetails, actions);
+          day.append(card);
+        }
+        list.append(day);
+      }
     }
-
-    for (const control of [mpg, price, tolls, roundTrip]) {
-      control.addEventListener("input", updateEstimate);
-      control.addEventListener("change", updateEstimate);
-    }
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!form.reportValidity()) return;
-      const button = form.querySelector('button[type="submit"]');
-      button.disabled = true;
+    async function move(index, offset) {
       try {
-        await api(`/api/trips/${tripId}/costs`, {
+        const { stops } = await api(`/api/trips/${id}/itinerary`);
+        const destination = index + offset; [stops[index], stops[destination]] = [stops[destination], stops[index]];
+        await api(`/api/trips/${id}/itinerary/order`, { method: "PUT", body: JSON.stringify({ stop_ids: stops.map((stop) => stop.id) }) });
+        await loadItinerary();
+      } catch (error) { showToast(error.message, "error"); }
+    }
+    itineraryForm?.addEventListener("submit", async (event) => {
+      event.preventDefault(); if (!itineraryForm.reportValidity()) return;
+      const data = new FormData(itineraryForm);
+      try {
+        await api(`/api/trips/${id}/itinerary`, { method: "POST", body: JSON.stringify({
+          title: data.get("title"), category: data.get("category"), stop_date: data.get("stop_date"),
+          arrival_time: data.get("arrival_time"), duration_minutes: Number(data.get("duration_minutes")), note: data.get("note") || "",
+        }) }); itineraryForm.reset(); itineraryForm.elements.stop_date.value = dayMin; itineraryForm.elements.duration_minutes.value = 30; await loadItinerary();
+      } catch (error) { showToast(error.message, "error"); }
+    });
+    async function loadExpenses() {
+      const data = await api(`/api/trips/${id}/expenses`);
+      const summary = byId("expense-summary"); summary.replaceChildren();
+      const currencies = Object.entries(data.totals);
+      const actual = data.totals[data.currency]?.actual || 0;
+      if (data.budget === null) {
+        summary.append(element("p", "", `Spent ${money(actual, data.currency)}`));
+        summary.append(element("p", "muted", currencies.length ? `${data.expenses.length} expense${data.expenses.length === 1 ? "" : "s"} recorded · Set a budget to track what remains.` : "No expenses recorded yet."));
+      } else {
+        summary.append(element("p", "", `${money(actual, data.currency)} spent of ${money(data.budget, data.currency)}`));
+        summary.append(element("p", "muted", `${money(data.remaining, data.currency)} remaining`));
+      }
+      if (budgetForm && document.activeElement !== budgetForm.elements.trip_budget) {
+        budgetForm.elements.trip_budget.value = data.budget ?? "";
+      }
+      for (const [code, total] of currencies) {
+        if (code !== data.currency) summary.append(element("p", "muted", `${code}: ${money(total.actual, code)} recorded`));
+      }
+      const list = byId("expense-list"); list.replaceChildren();
+      for (const expense of data.expenses) {
+        const row = element("article", "expense-row");
+        row.append(
+          element("div", "", `${expense.title} · ${expense.category} · ${formatDate(expense.expense_date)}`),
+          element("strong", "", money(expense.amount, expense.currency)),
+        );
+        const edit = makeButton("Edit", "button-outline button-small", () => editExpense(expense));
+        const remove = makeButton("Delete", "button-outline button-small", async () => {
+          try { await api(`/api/trips/${id}/expenses/${expense.id}`, { method: "DELETE" }); await loadExpenses(); }
+          catch (error) { showToast(error.message, "error"); }
+        }); row.append(edit, remove); list.append(row);
+      }
+      byId("trip-summary-panel").hidden = !(await api(`/api/trips/${id}/progress`)).completed_at;
+      if (!byId("trip-summary-panel").hidden) {
+        const content = byId("trip-summary-content"); content.replaceChildren(element("p", "", `${trip.name} · ${data.expenses.length} expenses`));
+        for (const [code, total] of currencies) {
+          content.append(element("p", "", `${code}: ${money(total.actual, code)} recorded`));
+        }
+      }
+    }
+    budgetForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!budgetForm.reportValidity()) return;
+      const submit = budgetForm.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      try {
+        const preferences = await api(`/api/trips/${id}/costs`);
+        const value = budgetForm.elements.trip_budget.value;
+        await api(`/api/trips/${id}/costs`, {
           method: "PUT",
           body: JSON.stringify({
-            fuel_efficiency_mpg: mpg.value ? Number(mpg.value) : null,
-            fuel_price_per_gallon: price.value ? Number(price.value) : null,
-            toll_budget: tolls.value ? Number(tolls.value) : null,
-            round_trip: roundTrip.checked,
+            ...preferences,
+            trip_budget: value === "" ? null : Number(value),
           }),
         });
-        showMessage(message, "Your cost assumptions were saved.", "success");
+        await loadExpenses();
+        showToast("Trip budget saved.");
       } catch (error) {
-        showMessage(message, error.message, "error");
+        showMessage(byId("trip-details-message"), error.message, "error");
       } finally {
-        button.disabled = false;
+        submit.disabled = false;
       }
     });
-
-    api(`/api/trips/${tripId}/costs`).then((preferences) => {
-      mpg.value = preferences.fuel_efficiency_mpg ?? "";
-      price.value = preferences.fuel_price_per_gallon ?? "";
-      tolls.value = preferences.toll_budget ?? "";
-      roundTrip.checked = preferences.round_trip;
-      updateEstimate();
-    }).catch((error) => {
-      showMessage(message, `Saved cost assumptions could not be loaded: ${error.message}`, "error");
+    function updateCostEstimate() {
+      const target = byId("trip-cost-estimate");
+      if (!target || !costForm) return;
+      const mpg = Number(costForm.elements.fuel_efficiency_mpg.value);
+      const price = Number(costForm.elements.fuel_price_per_gallon.value);
+      const tolls = Number(costForm.elements.toll_budget.value) || 0;
+      if (!Number.isFinite(routeDistanceKm) || !mpg || !costForm.elements.fuel_price_per_gallon.value) {
+        target.textContent = "Enter fuel economy and fuel price to estimate trip fuel cost.";
+        return;
+      }
+      const miles = routeDistanceKm * 0.621371 * (costForm.elements.round_trip.checked ? 2 : 1);
+      const fuel = (miles / mpg) * price;
+      target.textContent = `Estimated fuel and tolls: ${money(fuel + tolls, "USD")} (${money(fuel, "USD")} fuel · ${money(tolls, "USD")} tolls). Based on the planned route distance; actual costs may differ.`;
+    }
+    async function loadCostPreferences() {
+      if (!costForm) return;
+      try {
+        const preferences = await api(`/api/trips/${id}/costs`);
+        for (const field of ["fuel_efficiency_mpg", "fuel_price_per_gallon", "toll_budget"]) {
+          costForm.elements[field].value = preferences[field] ?? "";
+        }
+        costForm.elements.round_trip.checked = Boolean(preferences.round_trip);
+        updateCostEstimate();
+      } catch (error) {
+        showMessage(byId("trip-cost-message"), error.message, "error");
+      }
+    }
+    costForm?.addEventListener("input", updateCostEstimate);
+    costForm?.addEventListener("change", updateCostEstimate);
+    costForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!costForm.reportValidity()) return;
+      const submit = costForm.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      const numberOrNull = (field) => field.value === "" ? null : Number(field.value);
+      try {
+        const preferences = await api(`/api/trips/${id}/costs`);
+        await api(`/api/trips/${id}/costs`, {
+          method: "PUT",
+          body: JSON.stringify({
+            ...preferences,
+            fuel_efficiency_mpg: numberOrNull(costForm.elements.fuel_efficiency_mpg),
+            fuel_price_per_gallon: numberOrNull(costForm.elements.fuel_price_per_gallon),
+            toll_budget: numberOrNull(costForm.elements.toll_budget),
+            round_trip: costForm.elements.round_trip.checked,
+          }),
+        });
+        showMessage(byId("trip-cost-message"), "Cost assumptions saved.", "success");
+      } catch (error) {
+        showMessage(byId("trip-cost-message"), error.message, "error");
+      } finally {
+        submit.disabled = false;
+      }
     });
+    async function editExpense(expense) {
+      const title = window.prompt("Expense description", expense.title); if (title === null) return;
+      const amount = window.prompt(`Amount (${expense.currency})`, String(expense.amount)); if (amount === null) return;
+      try {
+        await api(`/api/trips/${id}/expenses/${expense.id}`, { method: "PUT", body: JSON.stringify({ ...expense, title, amount: Number(amount) }) }); await loadExpenses();
+      } catch (error) { showToast(error.message, "error"); }
+    }
+    expenseForm?.addEventListener("submit", async (event) => {
+      event.preventDefault(); if (!expenseForm.reportValidity()) return;
+      const data = new FormData(expenseForm);
+      try {
+        await api(`/api/trips/${id}/expenses`, {
+          method: "POST",
+          body: JSON.stringify({
+            title: data.get("title"),
+            category: data.get("category"),
+            amount: Number(data.get("amount")),
+            currency: "USD",
+            expense_date: data.get("expense_date"),
+            split_count: 1,
+            note: "",
+          }),
+        });
+        expenseForm.reset();
+        expenseForm.elements.expense_date.value = dayMin;
+        await loadExpenses();
+      } catch (error) {
+        showToast(error.message, "error");
+      }
+    });
+    async function refreshProgress() {
+      const progress = await api(`/api/trips/${id}/progress`);
+      byId("trip-progress-summary").textContent = progress.status === "completed" ? `Completed ${new Date(progress.completed_at).toLocaleString()}` : progress.status === "in_progress" ? `Started ${new Date(progress.started_at).toLocaleString()}` : "Trip has not started yet.";
+      byId("trip-start-button").hidden = progress.status !== "planned";
+      byId("trip-complete-button").hidden = progress.status === "completed";
+      byId("trip-reopen-button").hidden = progress.status !== "completed";
+      byId("trip-summary-panel").hidden = progress.status !== "completed";
+    }
+    for (const [buttonId, action] of [["trip-start-button", "start"], ["trip-complete-button", "complete"]]) {
+      byId(buttonId)?.addEventListener("click", async () => {
+        try { await api(`/api/trips/${id}/progress`, { method: "PUT", body: JSON.stringify({ action }) }); await refreshProgress(); await loadExpenses(); }
+        catch (error) { showMessage(byId("trip-progress-message"), error.message, "error"); }
+      });
+    }
+    byId("trip-reopen-button")?.addEventListener("click", async () => {
+      try { await api(`/api/trips/${id}/progress`, { method: "PUT", body: JSON.stringify({ action: "reopen" }) }); await refreshProgress(); }
+      catch (error) { showMessage(byId("trip-progress-message"), error.message, "error"); }
+    });
+    Promise.all([loadItinerary(), loadExpenses(), refreshProgress(), loadCostPreferences()])
+      .catch((error) => showMessage(byId("trip-details-message"), error.message, "error"));
+    return {
+      setRouteDistance(distanceKm) {
+        routeDistanceKm = distanceKm;
+        updateCostEstimate();
+      },
+    };
   }
 
   function renderOverviewWeather(weather) {
@@ -554,19 +799,117 @@
           panel.hidden = !visible;
           panel.classList.toggle("is-visible", visible);
         }
-        const activePanel = document.querySelector(`[data-panel="${button.dataset.tab}"]`);
-        window.requestAnimationFrame(() => {
-          for (const target of activePanel?.querySelectorAll(".map-frame") || []) {
-            const map = target._kywMap;
-            if (!map) continue;
+        if (button.dataset.tab === "explore") {
+          window.requestAnimationFrame(() => {
+            const map = byId("route-map")?._kywMap;
+            if (!map) return;
             map.invalidateSize();
-            if (map._kywBounds?.length) {
+            if (map._kywBounds?.length > 1) {
               map.fitBounds(map._kywBounds, { padding: [24, 24], maxZoom: 12 });
             }
-          }
-        });
+          });
+        }
       });
     }
+  }
+
+  function setupLunchStopFinder(trip) {
+    const panel = byId("lunch-stop-panel");
+    if (!panel || !trip.destination || trip.stops.length) return;
+    const form = byId("lunch-stop-form");
+    const submit = form.querySelector('button[type="submit"]');
+    const status = byId("lunch-stop-status");
+    const results = byId("lunch-stop-results");
+    const endpoint = `/api/trips/${trip.id}`;
+    const showClock = (clock) => {
+      const [hour, minute] = clock.split(":").map(Number);
+      return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+        .format(new Date(2000, 0, 1, hour, minute));
+    };
+    let busy = false;
+    const invalidate = () => {
+      if (busy) return;
+      results.replaceChildren();
+      showMessage(status, "");
+    };
+    form.addEventListener("input", invalidate);
+    panel.hidden = false;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const data = new FormData(form);
+      const leave = data.get("leave_at");
+      const lunch = data.get("lunch_at");
+      const arriveBy = data.get("arrive_by") || null;
+      results.replaceChildren();
+      if (lunch <= leave || (arriveBy && arriveBy <= leave)) {
+        showMessage(status, "Set lunch and the arrival deadline after your departure time.", "error");
+        return;
+      }
+      busy = true;
+      for (const field of form.elements) field.disabled = true;
+      panel.setAttribute("aria-busy", "true");
+      showMessage(status, "Looking for restaurants and comparing driving times…");
+      try {
+        const response = await api(`${endpoint}/stop-suggestions`, {
+          method: "POST",
+          body: JSON.stringify({
+            leave_at: leave,
+            lunch_at: lunch,
+            stop_minutes: Number(data.get("stop_minutes")),
+            arrive_by: arriveBy,
+          }),
+        });
+        const emptyStates = {
+          no_route: "The routing service could not find a direct route for this trip.",
+          no_match: "No checked stops fit your times. Try a different lunch time or a later arrival deadline.",
+        };
+        showMessage(status, response.partial
+          ? "Some routes could not be checked. Results may be incomplete."
+          : (emptyStates[response.reason] || `${response.suggestions.length} suggested lunch stop(s).`));
+        for (const stop of response.suggestions) {
+          const card = element("article", "trip-card");
+          const extra = stop.extra_driving_minutes < 0
+            ? `${Math.abs(stop.extra_driving_minutes)} min less driving`
+            : `+${stop.extra_driving_minutes} min driving`;
+          card.append(
+            element("h4", "", stop.location.name),
+            element("p", "muted", stop.address),
+            element("p", "", `Lunch ETA: ${showClock(stop.stop_eta)} · Destination ETA: ${showClock(stop.destination_eta)}`),
+            element("p", "muted", `${extra} + ${stop.stop_minutes} min lunch` +
+              (stop.deadline_buffer_minutes === null ? "" : ` · ${stop.deadline_buffer_minutes} min before deadline`)),
+            element("p", "muted", "Hours unverified. Only the location is saved when you add this stop."),
+          );
+          const add = makeButton("Add to trip", "button-primary button-small", async () => {
+            if (panel.dataset.saving === "true") return;
+            panel.dataset.saving = "true";
+            const buttons = [...results.querySelectorAll("button"), submit];
+            buttons.forEach((button) => { button.disabled = true; });
+            try {
+              await api(`${endpoint}/stops`, {
+                method: "POST",
+                body: JSON.stringify(stop.location),
+              });
+              window.location.reload();
+            } catch (error) {
+              showMessage(status, error.message, "error");
+              buttons.forEach((button) => { button.disabled = false; });
+              delete panel.dataset.saving;
+            }
+          });
+          const actions = element("div", "button-row");
+          actions.append(add);
+          card.append(actions);
+          results.append(card);
+        }
+      } catch (error) {
+        showMessage(status, error.message, "error");
+      } finally {
+        busy = false;
+        for (const field of form.elements) field.disabled = false;
+        panel.removeAttribute("aria-busy");
+      }
+    });
   }
 
   async function loadTripDetails() {
@@ -590,17 +933,8 @@
     }
     byId("trip-subtitle").textContent =
       `${trip.origin.name} → ${trip.destination?.name || "Destination not set"} · ${formatDate(trip.departure_date)}${trip.return_date ? ` – ${formatDate(trip.return_date)}` : ""}`;
-    const directions = new URL("https://www.google.com/maps/dir/");
-    directions.searchParams.set("api", "1");
-    directions.searchParams.set("origin", `${trip.origin.lat},${trip.origin.lon}`);
-    if (trip.destination) {
-      directions.searchParams.set(
-        "destination",
-        `${trip.destination.lat},${trip.destination.lon}`,
-      );
-    }
-    directions.searchParams.set("travelmode", "driving");
-    byId("open-directions").href = directions.href;
+    setupLunchStopFinder(trip);
+    const costControls = setupItineraryAndExpenses(trip);
 
     const metrics = byId("trip-metrics");
     metrics.replaceChildren();
@@ -627,68 +961,81 @@
     }
     addStopEditor(tripId, stopList);
 
-    let route = null;
-    const mapState = { weather: null, alternatives: [], alerts: [] };
-    const updateRouteMap = () => {
-      if (!route) return;
-      window.KYWMaps.renderRouteMap(
-        byId("route-map"),
-        trip,
-        route,
-        mapState.alternatives,
-        mapState.alerts,
-        [],
-        mapState.weather,
-      );
-    };
-
     setupTabs();
 
+    let routeDataForMap = null;
+    let alternativesForMap = [];
+    let alertsForMap = [];
+    let weatherForMap = null;
+    const updateRouteMap = () => {
+      const target = byId("route-map");
+      if (!target) return;
+      if (!window.L || !window.KYWMaps) {
+        target.textContent = "The route map could not be loaded. Route details are still available below.";
+        return;
+      }
+      if (!routeDataForMap?.points?.length) {
+        target.textContent = "Route geometry is unavailable for this trip.";
+        return;
+      }
+      window.KYWMaps.renderRouteMap(
+        target,
+        trip,
+        routeDataForMap,
+        alternativesForMap,
+        alertsForMap,
+        [],
+        weatherForMap,
+      );
+    };
     api(`/api/trips/${tripId}/route`).then((routeData) => {
-      route = routeData;
+      routeDataForMap = routeData;
+      costControls.setRouteDistance(routeData.distance_km);
       const routeMetrics = byId("trip-metrics");
       routeMetrics.replaceChildren();
-      renderMetric(routeMetrics, "Road distance", `${route.distance_km.toFixed(1)} km`);
+      renderMetric(routeMetrics, "Road distance", `${routeData.distance_km.toFixed(1)} km`);
       renderMetric(
         routeMetrics,
         "Estimated duration",
-        route.duration_minutes === null
+        routeData.duration_minutes === null
           ? "Unavailable"
-          : `${(route.duration_minutes / 60).toFixed(1)} hours`,
+          : `${(routeData.duration_minutes / 60).toFixed(1)} hours`,
       );
       renderMetric(routeMetrics, "Intermediate stops", trip.stops.length);
-      byId("trip-route-summary").textContent = `${route.method}. ${route.note}`;
-      const directionsList = byId("route-directions");
-      directionsList.replaceChildren();
-      for (const line of route.directions || []) {
-        directionsList.append(element("li", "", line));
+      byId("trip-route-summary").textContent = `${routeData.method}. ${routeData.note}`;
+      const directions = byId("route-directions");
+      directions.replaceChildren();
+      if (routeData.directions?.length) {
+        for (const instruction of routeData.directions) {
+          directions.append(element("li", "", instruction));
+        }
+      } else {
+        directions.append(element("li", "muted", "Turn-by-turn directions are unavailable for this route."));
       }
-
       updateRouteMap();
-      setupTripCostCalculator(tripId, route.distance_km);
 
       void window.KYWWeather.renderDepartureComparison(trip).catch((error) => {
         const comparison = byId("departure-comparison");
         if (comparison) comparison.textContent = `Hourly forecast unavailable: ${error.message}`;
       });
       api(`/api/trips/${tripId}/weather`).then((weather) => {
-        mapState.weather = weather;
+        weatherForMap = weather;
+        updateRouteMap();
         renderOverviewWeather(weather);
         window.KYWWeather.renderRouteWeather(
           weather,
           "route-weather-table",
           "route-weather-summary",
         );
-        updateRouteMap();
       }).catch((error) => {
         byId("overview-weather-summary").textContent =
           `Forecast information is unavailable: ${error.message}`;
         showMessage(byId("route-weather-summary"), error.message, "error");
       });
       api(`/api/trips/${tripId}/impact`).then((impact) => {
-        mapState.alerts = impact.alerts || [];
-        renderImpact(impact);
+        alertsForMap = impact.alerts || [];
         updateRouteMap();
+        renderImpact(impact);
       }).catch((error) => {
         byId("impact-summary").replaceChildren(
           element("p", "muted", `Travel impact is unavailable: ${error.message}`),
@@ -699,8 +1046,8 @@
         ? Promise.resolve({ alternatives: [] })
         : api(`/api/trips/${tripId}/route/alternatives`);
       alternativesRequest.then((result) => {
-        mapState.alternatives = result.alternatives || [];
-        renderRouteOptions(byId("route-alternatives"), mapState.alternatives, trip);
+        alternativesForMap = result.alternatives || [];
+        renderRouteOptions(byId("route-alternatives"), alternativesForMap, trip);
         updateRouteMap();
       }).catch((error) => {
         byId("route-alternatives").replaceChildren(
@@ -834,7 +1181,6 @@
     setupLocationSuggestions(inputNode, suggestions);
     let selectedCategory = null;
     let availableStops = [];
-    let resolvedOrigin = null;
     function renderCategoryFilters() {
       categories.replaceChildren();
       const types = [...new Set(availableStops.map((item) => item.category))];
@@ -866,7 +1212,7 @@
             "p",
             "muted",
             availableStops.length
-              ? "No mapped services match these filters."
+              ? "No nearby services match these filters."
               : "No nearby services were found. Try another location.",
           ),
         );
@@ -881,29 +1227,6 @@
         );
         if (stop.address) card.append(element("p", "muted", stop.address));
         if (stop.opening_hours) card.append(element("p", "muted", `Hours: ${stop.opening_hours}`));
-        const link = document.createElement("a");
-        link.className = "text-link";
-        const coordinatesAvailable =
-          stop.lat !== null && stop.lat !== undefined &&
-          stop.lon !== null && stop.lon !== undefined &&
-          Number.isFinite(Number(stop.lat)) && Number.isFinite(Number(stop.lon));
-        const mapsQuery = coordinatesAvailable
-          ? `${stop.lat},${stop.lon}`
-          : [stop.name, stop.address].filter(Boolean).join(", ");
-        const mapsUrl = new URL("https://www.google.com/maps/dir/");
-        mapsUrl.searchParams.set("api", "1");
-        if (resolvedOrigin) {
-          mapsUrl.searchParams.set(
-            "origin",
-            `${resolvedOrigin.lat},${resolvedOrigin.lon}`,
-          );
-        }
-        mapsUrl.searchParams.set("destination", mapsQuery);
-        link.href = mapsUrl.href;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = "Directions on Google Maps ↗";
-        card.append(link);
         list.append(card);
       }
     }
@@ -913,7 +1236,7 @@
       const button = form.querySelector('button[type="submit"]');
       button.disabled = true;
       button.textContent = "Searching nearby…";
-      showMessage(status, "Looking up your location and nearby map listings.");
+      showMessage(status, "Looking up your location and nearby service listings.");
       list.replaceChildren();
       try {
         const result = await api("/api/locations/nearby", {
@@ -922,7 +1245,6 @@
             inputNode._selectedLocation || { name: inputNode.value.trim() },
           ),
         });
-        resolvedOrigin = result.location;
         availableStops = result.services;
         selectedCategory = null;
         showMessage(

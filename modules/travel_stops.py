@@ -23,11 +23,21 @@ def find_route_travel_services(route_points, radius_m=15000, limit=120):
     return _find_travel_stops(centers, radius_m, limit)
 
 
-def _find_travel_stops(centers, radius_m, limit):
+def find_lunch_stops(centers, radius_m=7000, limit=6):
+    return _find_travel_stops(centers, radius_m, limit, lunch_only=True)
+
+
+def _find_travel_stops(centers, radius_m, limit, *, lunch_only=False):
     if not centers:
         return []
     selections = []
     for lat, lon in centers:
+        if lunch_only:
+            selections.append(
+                f'nwr(around:{radius_m},{lat},{lon})'
+                '["amenity"~"^(restaurant|fast_food|cafe)$"]["name"];'
+            )
+            continue
         selections.extend(
             [
                 f'nwr(around:{radius_m},{lat},{lon})["amenity"~"fuel|restaurant|fast_food|cafe|bar|pub|toilets|parking|charging_station"];',
@@ -87,7 +97,7 @@ def _find_travel_stops(centers, radius_m, limit):
         tourism = str(tags.get("tourism", "")).lower()
         leisure = str(tags.get("leisure", "")).lower()
         category = _category(amenity, tourism, leisure)
-        if not category:
+        if not category or (lunch_only and category not in {"Restaurant", "Cafe"}):
             continue
         identity = (
             element.get("type"),

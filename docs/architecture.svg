@@ -20,7 +20,7 @@
   <text x="195" y="163" text-anchor="middle" class="heading">Web Frontend</text>
   <text x="72" y="203" class="body">Jinja2 templates and responsive CSS</text>
   <text x="72" y="233" class="body">Vanilla JavaScript and same-origin API</text>
-  <text x="72" y="263" class="body">Leaflet route and stop maps</text>
+  <text x="72" y="263" class="body">Leaflet trip route map and itinerary views</text>
   <text x="72" y="293" class="body">Trips, radio, alerts, and itinerary exports</text>
 
   <rect x="420" y="105" width="350" height="270" class="box" fill="#e8f5ed"/>
@@ -30,14 +30,14 @@
   <text x="450" y="243" class="body">Forecasts, NWS alerts, and impact</text>
   <text x="450" y="273" class="body">Nearby services and itinerary exports</text>
   <text x="450" y="303" class="body">Radio directory and station selection</text>
-  <text x="450" y="333" class="body">SQLite stores trips and ordered stops</text>
+  <text x="450" y="333" class="body">SQLite stores trips, stops, and expenses</text>
 
   <rect x="835" y="120" width="320" height="220" class="box" fill="#e7f7f7"/>
   <text x="995" y="158" text-anchor="middle" class="heading">External Services</text>
   <text x="860" y="198" class="body">Open-Meteo weather forecasts</text>
   <text x="860" y="228" class="body">NWS official alerts</text>
   <text x="860" y="258" class="body">Nominatim, OSRM, and Overpass</text>
-  <text x="860" y="288" class="body">OpenStreetMap tiles; DriveNC events</text>
+  <text x="860" y="288" class="body">OpenStreetMap route tiles; DriveNC events</text>
   <text x="860" y="318" class="body">Radio Browser station streams</text>
 
   <rect x="420" y="465" width="350" height="135" class="box" fill="#f0ebfb"/>
@@ -49,7 +49,7 @@
   <text x="995" y="468" text-anchor="middle" class="heading">Trip Services</text>
   <text x="860" y="508" class="body">Road routing and alternatives</text>
   <text x="860" y="538" class="body">Weather and official alert sampling</text>
-  <text x="860" y="568" class="body">Nearby stops, costs, impact, and exports</text>
+  <text x="860" y="568" class="body">Nearby stops, expenses, impact, and exports</text>
 
   <path d="M345 225 H410" class="edge"/>
   <path d="M770 220 H825" class="edge"/>

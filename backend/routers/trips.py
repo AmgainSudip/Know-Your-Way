@@ -9,12 +9,17 @@ from backend.schemas.trips import (
     TripCostPreferences,
     TripCreate,
     TripUpdate,
+    ItineraryStopInput,
+    ItineraryOrder,
+    ExpenseInput,
+    ProgressAction,
 )
 from backend.services.trips import (
     get_trip_or_404,
     resolve_location,
     resolve_trip_locations,
     serialize_trip,
+    summarize_expenses,
 )
 
 
@@ -171,6 +176,106 @@ def update_trip_costs(trip_id: int, preferences: TripCostPreferences):
             status_code=503,
             detail="Could not save trip cost assumptions.",
         ) from error
+
+
+@router.get("/{trip_id}/itinerary")
+def get_itinerary(trip_id: int):
+    get_trip_or_404(trip_id)
+    return {"stops": trip_storage.list_itinerary_stops(trip_id)}
+
+
+@router.post("/{trip_id}/itinerary", status_code=status.HTTP_201_CREATED)
+def create_itinerary_stop(trip_id: int, stop: ItineraryStopInput):
+    trip = get_trip_or_404(trip_id)
+    if not trip["travel_date"] <= stop.stop_date.isoformat() <= (trip["return_date"] or trip["travel_date"]):
+        raise HTTPException(status_code=422, detail="Scheduled stop date must fall within the trip dates.")
+    try:
+        stop_id = trip_storage.add_itinerary_stop(trip_id, stop.model_dump(mode="json"))
+        return next(item for item in trip_storage.list_itinerary_stops(trip_id) if item["id"] == stop_id)
+    except (ValueError, sqlite3.Error, OSError) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.put("/{trip_id}/itinerary/order")
+def reorder_itinerary(trip_id: int, order: ItineraryOrder):
+    get_trip_or_404(trip_id)
+    try:
+        return {"stops": trip_storage.reorder_itinerary_stops(trip_id, order.stop_ids)}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.put("/{trip_id}/itinerary/{stop_id}")
+def edit_itinerary_stop(trip_id: int, stop_id: int, stop: ItineraryStopInput):
+    trip = get_trip_or_404(trip_id)
+    if not trip["travel_date"] <= stop.stop_date.isoformat() <= (trip["return_date"] or trip["travel_date"]):
+        raise HTTPException(status_code=422, detail="Scheduled stop date must fall within the trip dates.")
+    if not trip_storage.update_itinerary_stop(trip_id, stop_id, stop.model_dump(mode="json")):
+        raise HTTPException(status_code=404, detail="Trip or itinerary stop not found.")
+    return next(item for item in trip_storage.list_itinerary_stops(trip_id) if item["id"] == stop_id)
+
+
+@router.delete("/{trip_id}/itinerary/{stop_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_itinerary_stop(trip_id: int, stop_id: int):
+    get_trip_or_404(trip_id)
+    if not trip_storage.delete_itinerary_stop(trip_id, stop_id):
+        raise HTTPException(status_code=404, detail="Trip or itinerary stop not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{trip_id}/expenses")
+def get_expenses(trip_id: int):
+    get_trip_or_404(trip_id)
+    expenses = trip_storage.list_trip_expenses(trip_id)
+    budget = trip_storage.get_trip_cost_preferences(trip_id)
+    currency = budget.get("currency", "USD")
+    trip_budget = budget.get("trip_budget")
+    return {"expenses": expenses, **summarize_expenses(expenses, trip_budget, currency)}
+
+
+@router.post("/{trip_id}/expenses", status_code=status.HTTP_201_CREATED)
+def create_expense(trip_id: int, expense: ExpenseInput):
+    get_trip_or_404(trip_id)
+    try:
+        return trip_storage.save_trip_expense(trip_id, expense.model_dump(mode="json"))
+    except (ValueError, sqlite3.Error, OSError) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.put("/{trip_id}/expenses/{expense_id}")
+def edit_expense(trip_id: int, expense_id: int, expense: ExpenseInput):
+    get_trip_or_404(trip_id)
+    result = trip_storage.save_trip_expense(trip_id, expense.model_dump(mode="json"), expense_id=expense_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Trip or expense not found.")
+    return result
+
+
+@router.delete("/{trip_id}/expenses/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_expense(trip_id: int, expense_id: int):
+    get_trip_or_404(trip_id)
+    if not trip_storage.delete_trip_expense(trip_id, expense_id):
+        raise HTTPException(status_code=404, detail="Trip or expense not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{trip_id}/progress")
+def get_trip_progress(trip_id: int):
+    trip = get_trip_or_404(trip_id)
+    progress = trip_storage.get_trip_progress(trip_id)
+    expenses = trip_storage.list_trip_expenses(trip_id)
+    progress["status"] = "completed" if progress["completed_at"] else ("in_progress" if progress["started_at"] else "planned")
+    progress["expense_count"] = len(expenses)
+    progress["expense_totals"] = {}
+    for expense in expenses:
+        progress["expense_totals"][expense["currency"]] = round(progress["expense_totals"].get(expense["currency"], 0) + expense["amount"], 2)
+    return progress
+
+
+@router.put("/{trip_id}/progress")
+def update_trip_progress(trip_id: int, payload: ProgressAction):
+    get_trip_or_404(trip_id)
+    return trip_storage.set_trip_progress(trip_id, payload.action)
 
 
 @router.get("/{trip_id}/nearby-stops")

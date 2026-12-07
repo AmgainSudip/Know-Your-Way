@@ -135,3 +135,38 @@ def resolve_trip_locations(payload):
         resolve_location(payload.destination),
         [resolve_location(stop) for stop in payload.stops],
     )
+
+
+def summarize_expenses(expenses, budget=None, currency="USD"):
+    from decimal import Decimal, ROUND_HALF_UP
+
+    cents = Decimal("0.01")
+    totals = {}
+    for expense in expenses:
+        code = str(expense["currency"]).upper()
+        item = totals.setdefault(code, {"actual": Decimal(0), "per_person": Decimal(0), "count": 0})
+        amount = Decimal(str(expense["amount"]))
+        item["actual"] += amount
+        item["per_person"] += amount / int(expense["split_count"])
+        item["count"] += 1
+    totals = {
+        code: {
+            "actual": float(item["actual"].quantize(cents, rounding=ROUND_HALF_UP)),
+            "per_person": float(item["per_person"].quantize(cents, rounding=ROUND_HALF_UP)),
+            "count": item["count"],
+        }
+        for code, item in totals.items()
+    }
+    code = str(currency or "USD").upper()
+    actual = Decimal(str(totals.get(code, {}).get("actual", 0.0)))
+    remaining = (
+        float((Decimal(str(budget)) - actual).quantize(cents, rounding=ROUND_HALF_UP))
+        if budget is not None
+        else None
+    )
+    return {
+        "totals": totals,
+        "budget": budget,
+        "currency": code,
+        "remaining": remaining,
+    }

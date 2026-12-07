@@ -5,11 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Plan road trips with routes, stops, travel costs, weather, and radio.">
   <title>{% block title %}Know Your Way{% endblock %}</title>
-  <link rel="stylesheet" href="/static/css/style.css?v=7">
-  {% if map_required %}
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  {% endif %}
+  <link rel="stylesheet" href="/static/css/style.css?v=11">
+  {% if map_required %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endif %}
 </head>
 <body data-page="{{ active_page }}">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -26,7 +23,7 @@
       <nav class="primary-nav" id="primary-navigation" aria-label="Primary navigation">
         <a href="/" {% if active_page == "home" %}aria-current="page"{% endif %}>Home</a>
         <a href="/plan" {% if active_page == "plan" %}aria-current="page"{% endif %}>Plan a Trip</a>
-        <a href="/trips" {% if active_page == "trips" %}aria-current="page"{% endif %}>My Trips</a>
+        <a href="/trips" {% if active_page in ["trips", "trip-details"] %}aria-current="page"{% endif %}>My Trips</a>
         <a href="/stops" {% if active_page == "stops" %}aria-current="page"{% endif %}>Stops &amp; fuel</a>
         <a href="/radio" {% if active_page == "radio" %}aria-current="page"{% endif %}>Road Trip Radio</a>
         <a href="/about" {% if active_page == "about" %}aria-current="page"{% endif %}>About</a>
@@ -56,10 +53,6 @@
   </aside>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/static/js/main.js?v=3" defer></script>
-  {% if map_required %}
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
-  {% endif %}
   {% block page_scripts %}{% endblock %}
 </body>
 </html>

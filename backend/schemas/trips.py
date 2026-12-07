@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, time
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -93,6 +93,79 @@ class TripCostPreferences(BaseModel):
     fuel_efficiency_mpg: float | None = Field(default=None, gt=0, le=200)
     fuel_price_per_gallon: float | None = Field(default=None, ge=0, le=20)
     toll_budget: float | None = Field(default=None, ge=0, le=10000)
+    trip_budget: float | None = Field(default=None, ge=0, le=10000000)
     round_trip: bool = False
+    currency: str = Field(default="USD", pattern=r"^[A-Za-z]{3}$")
+
+
+class ItineraryStopInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=1, max_length=160)
+    category: str = Field(default="custom", pattern=r"^(breakfast|lunch|dinner|rest|fuel|attraction|lodging|custom)$")
+    stop_date: date
+    arrival_time: time
+    duration_minutes: int = Field(default=30, strict=True, ge=0, le=1440)
+    actual_arrival: datetime | None = None
+    completed_at: datetime | None = None
+    note: str = Field(default="", max_length=1000)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def validate_coordinate_pair(self):
+        if (self.lat is None) != (self.lon is None):
+            raise ValueError("Provide both coordinates or neither.")
+        return self
+
+
+class ItineraryOrder(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    stop_ids: list[int] = Field(max_length=100)
+
+
+class ExpenseInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=1, max_length=160)
+    category: str = Field(pattern=r"^(fuel|food|lodging|tolls|activities|parking|other)$")
+    amount: float = Field(ge=0, le=10000000, allow_inf_nan=False)
+    currency: str = Field(default="USD", pattern=r"^[A-Za-z]{3}$")
+    expense_date: date
+    split_count: int = Field(default=1, strict=True, ge=1, le=1000)
+    note: str = Field(default="", max_length=1000)
+
+
+class ProgressAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: str = Field(pattern=r"^(start|complete|reopen)$")
+
+
+class LunchStopRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    leave_at: time
+    lunch_at: time
+    stop_minutes: int = Field(default=30, strict=True, ge=5, le=180)
+    arrive_by: time | None = None
+
+    @field_validator("leave_at", "lunch_at", "arrive_by", mode="before")
+    @classmethod
+    def require_clock_time(cls, value):
+        if value is not None and (
+            not isinstance(value, str)
+            or len(value) != 5
+            or value[2] != ":"
+            or not value[:2].isdigit()
+            or not value[3:].isdigit()
+        ):
+            raise ValueError("Use a local time in HH:MM format.")
+        return value
+
+    @model_validator(mode="after")
+    def validate_times(self):
+        if self.lunch_at <= self.leave_at:
+            raise ValueError("Lunch time must be after departure.")
+        if self.arrive_by is not None and self.arrive_by <= self.leave_at:
+            raise ValueError("The arrival deadline must be after departure.")
+        return self
 
 
