@@ -15,7 +15,7 @@
 
   function getMap(target) {
     if (target._kywMap) return target._kywMap;
-    const map = L.map(target, { scrollWheelZoom: false });
+    const map = L.map(target, { scrollWheelZoom: true });
     target._kywMap = map;
     const baseLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
@@ -24,6 +24,10 @@
     map._kywBaseLayer = baseLayer;
     map._kywTileFallbackLoaded = false;
     map._kywOverlay = L.layerGroup().addTo(map);
+    map._kywLocationLayer = L.layerGroup().addTo(map);
+    map._kywFollowingLocation = false;
+    map._kywCurrentLocation = null;
+    addLocationControl(map);
     baseLayer.on("tileerror", () => {
       if (map._kywTileFallbackLoaded) return;
       map._kywTileFallbackLoaded = true;
@@ -38,6 +42,106 @@
       ).addTo(map);
     });
     return map;
+  }
+
+  function addLocationControl(map) {
+    const control = L.control({ position: "topright" });
+    control.onAdd = () => {
+      const container = L.DomUtil.create("div", "kyw-location-control");
+      const button = L.DomUtil.create("button", "kyw-location-button", container);
+      const status = L.DomUtil.create("span", "kyw-location-status", container);
+      let watchId = null;
+      let locationMarker = null;
+      let accuracyCircle = null;
+      let hasLocation = false;
+
+      button.type = "button";
+      button.textContent = "Use my location";
+      button.setAttribute("aria-pressed", "false");
+      status.setAttribute("role", "status");
+      status.setAttribute("aria-live", "polite");
+      status.textContent = "Your browser will ask permission. Location stays on this device.";
+
+      const stopFollowing = (message) => {
+        if (watchId !== null) {
+          navigator.geolocation.clearWatch(watchId);
+          watchId = null;
+        }
+        map._kywFollowingLocation = false;
+        button.textContent = "Use my location";
+        button.setAttribute("aria-pressed", "false");
+        if (message) status.textContent = message;
+      };
+
+      const startFollowing = () => {
+        if (!navigator.geolocation) {
+          status.textContent = "Location services are not available in this browser.";
+          return;
+        }
+        map._kywFollowingLocation = true;
+        button.textContent = "Stop following";
+        button.setAttribute("aria-pressed", "true");
+        status.textContent = "Waiting for your location…";
+        try {
+          watchId = navigator.geolocation.watchPosition(
+            (position) => {
+              const { latitude, longitude, accuracy } = position.coords;
+              const point = [latitude, longitude];
+              if (!locationMarker) {
+                locationMarker = L.circleMarker(point, {
+                  radius: 8,
+                  color: "#fff",
+                  weight: 3,
+                  fillColor: "#2675d8",
+                  fillOpacity: 1,
+                }).addTo(map._kywLocationLayer);
+                accuracyCircle = L.circle(point, {
+                  radius: Math.max(accuracy, 20),
+                  color: "#2675d8",
+                  weight: 1,
+                  fillColor: "#2675d8",
+                  fillOpacity: 0.12,
+                }).addTo(map._kywLocationLayer);
+              } else {
+                locationMarker.setLatLng(point);
+                accuracyCircle.setLatLng(point);
+                accuracyCircle.setRadius(Math.max(accuracy, 20));
+              }
+              hasLocation = true;
+              map._kywCurrentLocation = point;
+              status.textContent = `Following your location · accuracy ±${Math.round(accuracy)} m.`;
+              map.setView(point, Math.max(map.getZoom(), 15), { animate: true });
+            },
+            (error) => {
+              if (error.code === error.PERMISSION_DENIED) {
+                stopFollowing("Location permission was denied. Allow it in your browser settings to follow your position.");
+              } else {
+                status.textContent = hasLocation
+                  ? "Unable to update your location. Checking again…"
+                  : "Unable to get your location. Check your device settings and try again.";
+              }
+            },
+            { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+          );
+        } catch (error) {
+          stopFollowing("Unable to start location tracking. Check your browser settings and try again.");
+          throw error;
+        }
+      };
+
+      L.DomEvent.disableClickPropagation(container);
+      L.DomEvent.disableScrollPropagation(container);
+      L.DomEvent.on(button, "click", () => {
+        if (watchId !== null) {
+          stopFollowing("Following stopped. Your last location remains on the map.");
+        } else {
+          startFollowing();
+        }
+      });
+
+      return container;
+    };
+    control.addTo(map);
   }
 
   function renderRouteMap(
@@ -137,7 +241,9 @@
     }
     map._kywBounds = bounds;
     if (target.clientWidth && target.clientHeight) {
-      if (bounds.length === 1) map.setView(bounds[0], 11);
+      if (map._kywFollowingLocation && map._kywCurrentLocation) {
+        map.setView(map._kywCurrentLocation, Math.max(map.getZoom(), 15), { animate: true });
+      } else if (bounds.length === 1) map.setView(bounds[0], 11);
       else map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 });
       window.requestAnimationFrame(() => map.invalidateSize());
     }

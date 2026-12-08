@@ -28,7 +28,7 @@
   <section class="tab-panel is-visible" id="trip-panel-explore" role="tabpanel" aria-labelledby="trip-tab-explore" data-panel="explore">
     <section class="panel section-block route-overview" aria-labelledby="route-overview-heading">
       <div class="section-heading"><div><p class="eyebrow">YOUR ROUTE</p><h2 id="route-overview-heading">Explore your route</h2></div></div>
-      <div id="route-map" class="map-frame" role="img" aria-label="Map showing your planned route"></div>
+      <div id="route-map" class="map-frame" role="region" aria-label="Interactive map showing your planned route"></div>
       <div class="route-summary">
         <div class="metric-grid" id="trip-metrics"></div>
         <p id="trip-route-summary" class="muted"></p>
@@ -165,7 +165,7 @@
 {% endblock %}
 {% block page_scripts %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script src="/static/js/maps.js?v=1" defer></script>
+<script src="/static/js/maps.js?v=2" defer></script>
 <script src="/static/js/weather.js?v=3" defer></script>
 <script src="/static/js/trips.js?v=13" defer></script>
 {% endblock %}
